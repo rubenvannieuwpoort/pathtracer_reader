@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheating, carefully · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html" aria-current="page"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html" aria-current="page"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 16</p>
+<h1 id="cheating-carefully">Cheating, carefully</h1>
+<p>The last bit of noise is the most expensive. Halving it always costs four times the work, however little is left. At some point it is cheaper to <em>guess</em> what the clean picture looks like.</p>
+<figure>
+<div class="compare" style="--at:50%;max-width:800px">
+<img src="img/16_noisy.webp" width="800" height="450" alt="8 samples"><img class="top" src="img/16_denoised.webp" width="800" height="450" alt="8 samples, denoised"><span class="l">8 samples</span><span class="r">8 samples, denoised</span><i></i><input type="range" min="0" max="100" value="50" aria-label="Slide between: 8 samples, and 8 samples, denoised">
+</div>
+<figcaption>
+<p>The filter takes 0.05 seconds.</p>
+</figcaption>
+</figure>
+<h2 id="blurring-without-blurring">Blurring without blurring</h2>
+<p>Neighbouring pixels usually have nearly the same light, so averaging them removes noise. But a plain blur also smears every edge. We must average only pixels that <em>belong together</em>. How can we tell, when the colours themselves are noisy?</p>
+<p>By looking at things that are not. At the first hit, each ray knows the surface’s colour, its normal and its distance, all nearly free of noise:</p>
+<p class="file">
+pt/denoise.h
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Noise-free facts about what each pixel sees, used to find edges.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Features <span class="op">{</span> Image albedo<span class="op">,</span> normal<span class="op">,</span> depth<span class="op">;</span> <span class="op">};</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Features render_features<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> <span class="at">const</span> Camera <span class="op">&amp;</span>cam<span class="op">,</span> <span class="dt">int</span> w<span class="op">,</span> <span class="dt">int</span> h<span class="op">,</span> <span class="dt">int</span> spp<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    Features f <span class="op">=</span> <span class="op">{</span>Image<span class="op">(</span>w<span class="op">,</span> h<span class="op">),</span> Image<span class="op">(</span>w<span class="op">,</span> h<span class="op">),</span> Image<span class="op">(</span>w<span class="op">,</span> h<span class="op">)};</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="pp">#pragma omp parallel for schedule(dynamic, 1)</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> y <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> y <span class="op">&lt;</span> h<span class="op">;</span> y<span class="op">++)</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> x <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> x <span class="op">&lt;</span> w<span class="op">;</span> x<span class="op">++)</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> spp<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>                Sampler s<span class="op">(</span>y <span class="op">*</span> w <span class="op">+</span> x<span class="op">,</span> i<span class="op">,</span> SOBOL<span class="op">);</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>                Vec2 j <span class="op">=</span> s<span class="op">.</span>next2<span class="op">();</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>                Ray ray <span class="op">=</span> cam<span class="op">.</span>ray<span class="op">((</span>x <span class="op">+</span> j<span class="op">.</span>x<span class="op">)</span> <span class="op">/</span> w<span class="op">,</span> <span class="op">(</span>y <span class="op">+</span> j<span class="op">.</span>y<span class="op">)</span> <span class="op">/</span> h<span class="op">,</span> <span class="op">(</span><span class="dt">float</span><span class="op">)</span>w <span class="op">/</span> h<span class="op">,</span> s<span class="op">);</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>                Hit hit<span class="op">;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>                Vec3 a<span class="op">(</span><span class="dv">1</span><span class="op">),</span> n<span class="op">,</span> d<span class="op">(</span><span class="fl">1e3</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> <span class="op">(</span>sc<span class="op">.</span>hit<span class="op">(</span>ray<span class="op">,</span> hit<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>                    Surface sf<span class="op">(</span>sc<span class="op">,</span> ray<span class="op">,</span> hit<span class="op">);</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>                    a <span class="op">=</span> sf<span class="op">.</span>m<span class="op">.</span>type <span class="op">==</span> GLASS <span class="op">||</span> max_component<span class="op">(</span>sf<span class="op">.</span>m<span class="op">.</span><span class="ex">emit</span><span class="op">)</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> Vec3<span class="op">(</span><span class="dv">1</span><span class="op">)</span> <span class="op">:</span> vmax<span class="op">(</span>sf<span class="op">.</span>m<span class="op">.</span>color<span class="op">,</span> Vec3<span class="op">(</span><span class="fl">0.02</span><span class="bu">f</span><span class="op">));</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>                    n <span class="op">=</span> sf<span class="op">.</span>frame<span class="op">.</span>n<span class="op">;</span> d <span class="op">=</span> Vec3<span class="op">(</span>hit<span class="op">.</span>t<span class="op">);</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>                <span class="op">}</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>                f<span class="op">.</span>albedo<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">)</span> <span class="op">+=</span> a <span class="op">/</span> <span class="op">(</span><span class="dt">float</span><span class="op">)</span>spp<span class="op">;</span> f<span class="op">.</span>normal<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">)</span> <span class="op">+=</span> n <span class="op">/</span> <span class="op">(</span><span class="dt">float</span><span class="op">)</span>spp<span class="op">;</span> f<span class="op">.</span>depth<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">)</span> <span class="op">+=</span> d <span class="op">/</span> <span class="op">(</span><span class="dt">float</span><span class="op">)</span>spp<span class="op">;</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> f<span class="op">;</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<figure>
+<img src="img/16_features.webp" width="804" height="150" loading="lazy" alt="Colour, normal and distance at the first hit.">
+<figcaption>
+<p>Colour, normal and distance at the first hit.</p>
+</figcaption>
+</figure>
+<p>If two pixels differ in any of these, there is an edge between them, and they shouldn’t be mixed.</p>
+<h2 id="the-filter">The filter</h2>
+<p>Two tricks make this work well.</p>
+<p><strong>Divide by the surface colour first.</strong> What remains is the light alone, which changes smoothly even across a checkered floor. Filter that, and multiply the colour back in afterwards. The texture stays perfectly sharp, because it never went through the filter.</p>
+<p><strong>Blur in growing steps.</strong> A wide blur is slow. Instead apply a small one, 5 × 5 pixels, five times over. Leave gaps of 1, 2, 4, 8 and then 16 pixels between the points. (The French name is <em>à trous</em>, “with holes”.) That covers more than a hundred pixels across for the price of 125 lookups.</p>
+<p class="file">
+pt/denoise.h
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Image denoise<span class="op">(</span><span class="at">const</span> Image <span class="op">&amp;</span>noisy<span class="op">,</span> <span class="at">const</span> Features <span class="op">&amp;</span>f<span class="op">,</span> <span class="dt">int</span> passes <span class="op">=</span> <span class="dv">5</span><span class="op">,</span> <span class="dt">float</span> strength <span class="op">=</span> <span class="dv">1</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> w <span class="op">=</span> noisy<span class="op">.</span>w<span class="op">,</span> h <span class="op">=</span> noisy<span class="op">.</span>h<span class="op">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    Image cur<span class="op">(</span>w<span class="op">,</span> h<span class="op">),</span> next<span class="op">(</span>w<span class="op">,</span> h<span class="op">);</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">size_t</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> cur<span class="op">.</span>px<span class="op">.</span>size<span class="op">();</span> i<span class="op">++)</span> cur<span class="op">.</span>px<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> noisy<span class="op">.</span>px<span class="op">[</span>i<span class="op">]</span> <span class="op">/</span> f<span class="op">.</span>albedo<span class="op">.</span>px<span class="op">[</span>i<span class="op">];</span>   <span class="co">// blur the light, not the texture</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">const</span> <span class="dt">float</span> kernel<span class="op">[</span><span class="dv">5</span><span class="op">]</span> <span class="op">=</span> <span class="op">{</span><span class="dv">1</span> <span class="op">/</span> <span class="fl">16.</span><span class="bu">f</span><span class="op">,</span> <span class="dv">1</span> <span class="op">/</span> <span class="fl">4.</span><span class="bu">f</span><span class="op">,</span> <span class="dv">3</span> <span class="op">/</span> <span class="fl">8.</span><span class="bu">f</span><span class="op">,</span> <span class="dv">1</span> <span class="op">/</span> <span class="fl">4.</span><span class="bu">f</span><span class="op">,</span> <span class="dv">1</span> <span class="op">/</span> <span class="fl">16.</span><span class="bu">f</span><span class="op">};</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> pass <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> pass <span class="op">&lt;</span> passes<span class="op">;</span> pass<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> step <span class="op">=</span> <span class="dv">1</span> <span class="op">&lt;&lt;</span> pass<span class="op">;</span>                    <span class="co">// same 5x5 kernel, with growing holes in it</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> sigma <span class="op">=</span> <span class="fl">1.2</span><span class="bu">f</span> <span class="op">*</span> strength <span class="op">/</span> step<span class="op">;</span>    <span class="co">// trust the colour more as it gets cleaner</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        <span class="pp">#pragma omp parallel for</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> y <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> y <span class="op">&lt;</span> h<span class="op">;</span> y<span class="op">++)</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> x <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> x <span class="op">&lt;</span> w<span class="op">;</span> x<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>                Vec3 c0 <span class="op">=</span> cur<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">),</span> n0 <span class="op">=</span> f<span class="op">.</span>normal<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">),</span> a0 <span class="op">=</span> f<span class="op">.</span>albedo<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">),</span> sum<span class="op">;</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>                <span class="dt">float</span> z0 <span class="op">=</span> f<span class="op">.</span>depth<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">).</span>x<span class="op">,</span> l0 <span class="op">=</span> <span class="bu">std::</span>log<span class="op">(</span><span class="dv">1</span> <span class="op">+</span> luminance<span class="op">(</span>c0<span class="op">)),</span> total <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> j <span class="op">=</span> <span class="op">-</span><span class="dv">2</span><span class="op">;</span> j <span class="op">&lt;=</span> <span class="dv">2</span><span class="op">;</span> j<span class="op">++)</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="op">-</span><span class="dv">2</span><span class="op">;</span> i <span class="op">&lt;=</span> <span class="dv">2</span><span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>                        <span class="dt">int</span> px <span class="op">=</span> x <span class="op">+</span> i <span class="op">*</span> step<span class="op">,</span> py <span class="op">=</span> y <span class="op">+</span> j <span class="op">*</span> step<span class="op">;</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>                        <span class="cf">if</span> <span class="op">(</span>px <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">||</span> py <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">||</span> px <span class="op">&gt;=</span> w <span class="op">||</span> py <span class="op">&gt;=</span> h<span class="op">)</span> <span class="cf">continue</span><span class="op">;</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>                        Vec3 c <span class="op">=</span> cur<span class="op">.</span>at<span class="op">(</span>px<span class="op">,</span> py<span class="op">),</span> dn <span class="op">=</span> f<span class="op">.</span>normal<span class="op">.</span>at<span class="op">(</span>px<span class="op">,</span> py<span class="op">)</span> <span class="op">-</span> n0<span class="op">,</span> da <span class="op">=</span> f<span class="op">.</span>albedo<span class="op">.</span>at<span class="op">(</span>px<span class="op">,</span> py<span class="op">)</span> <span class="op">-</span> a0<span class="op">;</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>                        <span class="dt">float</span> dl <span class="op">=</span> <span class="bu">std::</span>log<span class="op">(</span><span class="dv">1</span> <span class="op">+</span> luminance<span class="op">(</span>c<span class="op">))</span> <span class="op">-</span> l0<span class="op">;</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>                        <span class="dt">float</span> dz <span class="op">=</span> <span class="op">(</span>f<span class="op">.</span>depth<span class="op">.</span>at<span class="op">(</span>px<span class="op">,</span> py<span class="op">).</span>x <span class="op">-</span> z0<span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="fl">0.02</span><span class="bu">f</span> <span class="op">*</span> z0 <span class="op">*</span> step <span class="op">+</span> <span class="fl">1e-4</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>                        <span class="dt">float</span> wgt <span class="op">=</span> kernel<span class="op">[</span>i <span class="op">+</span> <span class="dv">2</span><span class="op">]</span> <span class="op">*</span> kernel<span class="op">[</span>j <span class="op">+</span> <span class="dv">2</span><span class="op">]</span> <span class="op">*</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>                                    <span class="bu">std::</span>exp<span class="op">(-</span>dl <span class="op">*</span> dl <span class="op">/</span> <span class="op">(</span>sigma <span class="op">*</span> sigma<span class="op">)</span> <span class="op">-</span> dot<span class="op">(</span>dn<span class="op">,</span> dn<span class="op">)</span> <span class="op">/</span> <span class="fl">0.05</span><span class="bu">f</span> <span class="op">-</span> dot<span class="op">(</span>da<span class="op">,</span> da<span class="op">)</span> <span class="op">/</span> <span class="fl">0.02</span><span class="bu">f</span> <span class="op">-</span> dz <span class="op">*</span> dz<span class="op">);</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>                        sum <span class="op">+=</span> c <span class="op">*</span> wgt<span class="op">;</span> total <span class="op">+=</span> wgt<span class="op">;</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>                    <span class="op">}</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>                next<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">)</span> <span class="op">=</span> sum <span class="op">/</span> total<span class="op">;</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>        <span class="bu">std::</span>swap<span class="op">(</span>cur<span class="op">,</span> next<span class="op">);</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">size_t</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> cur<span class="op">.</span>px<span class="op">.</span>size<span class="op">();</span> i<span class="op">++)</span> cur<span class="op">.</span>px<span class="op">[</span>i<span class="op">]</span> <span class="op">*=</span> f<span class="op">.</span>albedo<span class="op">.</span>px<span class="op">[</span>i<span class="op">];</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> cur<span class="op">;</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Here it takes a twentieth of a second. The squared error drops from 0.060 to 0.0085. Without the filter, that would have taken about 48 samples in place of 8.</p>
+<figure>
+<img src="img/16_crop.webp" width="800" height="264" loading="lazy" alt="Enlarged: 8 samples, denoised, and a reference with 4,096 samples.">
+<figcaption>
+<p>Enlarged: 8 samples, denoised, and a reference with 4,096 samples.</p>
+</figcaption>
+</figure>
+<h2 id="what-it-costs">What it costs</h2>
+<p>Denoising is <strong>bias</strong>. The result is wrong, in ways chosen to please the eye. Look closely at reflections. The first-hit features say nothing about what is <em>in</em> a mirror or on a glossy floor, so detail there gets smeared. Fine shadows can vanish too.</p>
+<p>So use it last, on an image that is already good. Never use it to compare algorithms or to check correctness. And keep the raw picture.</p>
+<p>The best denoisers today are neural networks, trained on pairs of noisy and clean renders. <a href="https://www.openimagedenoise.org">Open Image Denoise</a> is free, works on any recent processor, and takes exactly the features above as input. For serious pictures, use that. The final image of this reader has not been denoised at all.</p>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Leave out the division by the surface colour. What happens to the floor?</li>
+<li>Render two half-quality images with different seeds, and compare them. Where they differ a lot, the noise is high. Use that to decide how hard to filter each pixel.</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt: <a href="https://www.pbr-book.org/4ed/Cameras_and_Film/Further_Reading">Further reading on image reconstruction</a>. The filter here follows Dammertz and others, <em>Edge-Avoiding À-Trous Wavelet Transform for fast Global Illumination Filtering</em> (2010).</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="15_fog.html"><small>Previous</small>Fog</a><a rel="next" href="17_fields.html"><small>Next</small>Distance fields</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

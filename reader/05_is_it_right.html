@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is it right? · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html" aria-current="page"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html" aria-current="page"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 5</p>
+<h1 id="is-it-right">Is it right?</h1>
+<p>A wrong path tracer makes pictures too. Often they look fine. A missing factor of two looks like a brighter lamp, and a wrong density looks like a slightly different material. Since your eyes won’t tell you, build the habit of testing now, while the program is small.</p>
+<h2 id="the-furnace">The furnace</h2>
+<p>Put a perfectly white object in a world that glows equally in every direction. Every path, however it bounces, must end up with a throughput of exactly 1. So the object should be <em>invisible</em>. This is called the <strong>white furnace test</strong>.</p>
+<p class="file">
+chapters/05_is_it_right.cpp
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>Scene sc<span class="op">;</span>                                    <span class="co">// a white ball in a uniformly white world</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>sc<span class="op">.</span>sphere<span class="op">({</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span> <span class="dv">1</span><span class="op">,</span> sc<span class="op">.</span>add<span class="op">(</span>diffuse<span class="op">(</span>Vec3<span class="op">(</span><span class="dv">1</span><span class="op">))));</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>sc<span class="op">.</span>sphere<span class="op">({</span><span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="dv">101</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span> <span class="dv">100</span><span class="op">,</span> <span class="dv">0</span><span class="op">);</span>             <span class="co">// resting on a white planet</span></span></code></pre></div>
+<p>To see what it catches, here is a bounce with three bugs to choose from, all of them easy to write by accident:</p>
+<p class="file">
+chapters/05_is_it_right.cpp
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// One bounce off a diffuse surface, right or wrong in one of three ways.</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">// Returns false if the path should end.</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> bounce<span class="op">(</span>Bug bug<span class="op">,</span> Vec3 color<span class="op">,</span> <span class="dt">int</span> depth<span class="op">,</span> Sampler <span class="op">&amp;</span>s<span class="op">,</span> Vec3 <span class="op">&amp;</span>wi<span class="op">,</span> Vec3 <span class="op">&amp;</span>beta<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    Vec3 f <span class="op">=</span> color <span class="op">/</span> PI<span class="op">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    wi <span class="op">=</span> bug <span class="op">==</span> NO_COSINE <span class="op">||</span> bug <span class="op">==</span> WRONG_PDF <span class="op">?</span> sample_hemisphere<span class="op">(</span>s<span class="op">.</span>next2<span class="op">())</span> <span class="op">:</span> sample_cosine_hemisphere<span class="op">(</span>s<span class="op">.</span>next2<span class="op">());</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> pdf_uniform <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> <span class="op">(</span><span class="dv">2</span> <span class="op">*</span> PI<span class="op">),</span> pdf_cosine <span class="op">=</span> wi<span class="op">.</span>z <span class="op">/</span> PI<span class="op">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>wi<span class="op">.</span>z <span class="op">&lt;=</span> <span class="dv">0</span><span class="op">)</span> <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>bug <span class="op">==</span> NO_COSINE<span class="op">)</span>      beta <span class="op">*=</span> f <span class="op">/</span> pdf_uniform<span class="op">;</span>           <span class="co">// should be f * wi.z / pdf_uniform</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> <span class="op">(</span>bug <span class="op">==</span> WRONG_PDF<span class="op">)</span> beta <span class="op">*=</span> f <span class="op">*</span> wi<span class="op">.</span>z <span class="op">/</span> pdf_cosine<span class="op">;</span>     <span class="co">// but wi was chosen uniformly!</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>                       beta <span class="op">*=</span> f <span class="op">*</span> wi<span class="op">.</span>z <span class="op">/</span> pdf_cosine<span class="op">;</span>     <span class="co">// correct</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>depth <span class="op">&gt;=</span> <span class="dv">1</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>s<span class="op">.</span>next1<span class="op">()</span> <span class="op">&gt;=</span> <span class="fl">0.8</span><span class="bu">f</span><span class="op">)</span> <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>bug <span class="op">!=</span> NO_REWEIGHT<span class="op">)</span> beta <span class="op">*=</span> <span class="dv">1</span> <span class="op">/</span> <span class="fl">0.8</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<figure>
+<img src="img/05_furnace.webp" width="800" height="197" loading="lazy" alt="The furnace test. From left to right: correct; the cosine forgotten; Russian roulette without the reweighting; and directions chosen uniformly but divided by the cosine density.">
+<figcaption>
+<p>The furnace test. From left to right: correct; the cosine forgotten; Russian roulette without the reweighting; and directions chosen uniformly but divided by the cosine density.</p>
+</figcaption>
+</figure>
+<p>The second image has exploded. Each bounce doubles the light on average, and paths caught where the ball touches the ground bounce many times. The third is too dark in the crevice, where paths are long. The first is flat grey, as it should be, apart from a little noise in the crevice.</p>
+<p>And so is the fourth, although it is wrong.</p>
+<h2 id="what-the-furnace-cannot-see">What the furnace cannot see</h2>
+<p>In the last variant the numerator and the density agree with each other, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mi>/</mi><mi>p</mi></mrow><annotation encoding="application/x-tex">f\cos\theta/p</annotation></semantics></math> is always 1 and the furnace is happy. But the directions were not really drawn with that density. In a world where all directions are equally bright, <em>which</em> direction you choose doesn’t matter, so this test can’t notice.</p>
+<p>A different test does notice: <strong>compute the same thing in two ways and compare.</strong></p>
+<figure>
+<img src="img/05_compare.webp" width="800" height="264" loading="lazy" alt="The same bug in the Cornell box. Left: correct. Middle: wrong density. Right: the difference, blue where the wrong version is too dark and orange where it is too bright. Overall it loses 10% of the light.">
+<figcaption>
+<p>The same bug in the Cornell box. Left: correct. Middle: wrong density. Right: the difference, blue where the wrong version is too dark and orange where it is too bright. Overall it loses 10% of the light.</p>
+</figcaption>
+</figure>
+<p>Side by side, would you have spotted it? I would have called the middle one fine. This is why the difference image matters.</p>
+<h2 id="a-working-set-of-tests">A working set of tests</h2>
+<p><code>make test</code> runs these for our renderer. They are worth copying.</p>
+<ul>
+<li><strong>Furnace.</strong> Nothing creates energy. Run it for each material, at several angles and roughnesses.</li>
+<li><strong>Densities integrate to 1.</strong> Average <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo stretchy="false" form="prefix">(</mo><mi>ω</mi><mo stretchy="false" form="postfix">)</mo><mo>⋅</mo><mn>4</mn><mi>π</mi></mrow><annotation encoding="application/x-tex">p(\omega)\cdot 4\pi</annotation></semantics></math> over uniform random directions.</li>
+<li><strong>Samplers match their densities.</strong> The average direction that <code>sample</code> returns should equal the average weighted by <code>pdf</code>. This catches the bug above.</li>
+<li><strong>Fast against slow.</strong> The clever structure of chapter 10 must find exactly the same hits as testing every triangle.</li>
+<li><strong>Strategies agree.</strong> Later chapters give us several ways to render the same scene. Their averages must match to well within a percent.</li>
+</ul>
+<p>These found real mistakes while I was writing this reader. The furnace showed my rough plastic losing up to 30% of its light at shallow angles. And one test that was <em>too weak</em> let a bug through: the fast triangle search returned the right distance with the wrong position. Comparing strategies exposed a third, which I had already explained away in a caption. <a href="B_bugs.html">Appendix B</a> tells both stories.</p>
+<h2 id="other-habits">Other habits</h2>
+<ul>
+<li><strong>Look at the average, not just the picture.</strong> More samples must not change the image’s mean. If it drifts as you add samples, something is biased or has rare, huge values.</li>
+<li><strong>Never hide NaNs.</strong> One invalid number turns a whole pixel black or white. Find the division by zero that caused it.</li>
+<li><strong>Make runs repeatable.</strong> Our random numbers depend only on the pixel and the sample number, so a bad pixel stays bad and you can step through it.</li>
+<li><strong>Compare with another renderer.</strong> Hume rendered the same scene in Blender’s Cycles and checked that the two matched. That is the strongest test there is, and it lets you tune materials in a comfortable editor.</li>
+</ul>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Change the furnace so that it does catch the fourth bug. (Hint: what if the world were white above and black below? What should the answer be then?)</li>
+<li>Break something in your own path tracer on purpose, and see which test notices.</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt puts unit tests of this kind next to its source, and discusses checking in <a href="https://www.pbr-book.org/4ed/Monte_Carlo_Integration/Monte_Carlo_Basics">Monte Carlo basics</a>.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="04_path_tracer.html"><small>Previous</small>The first path tracer</a><a rel="next" href="06_lights.html"><small>Next</small>Aiming at the light</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field guide to bugs · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html" aria-current="page"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html" aria-current="page"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Appendix B</p>
+<h1 id="field-guide-to-bugs">Field guide to bugs</h1>
+<p>Start with what you see. Most of these happened to me, and two of them happened while I was writing this reader.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dark speckles or rings on lit surfaces</td>
+<td>Rays hit the surface they start from: the offset is missing or too small</td>
+<td><a href="03_light.html">Chapter 3</a></td>
+</tr>
+<tr>
+<td>Light leaks under objects, shadows detached</td>
+<td>The offset is too large</td>
+<td><a href="03_light.html">Chapter 3</a></td>
+</tr>
+<tr>
+<td>Everything too dark and contrasty</td>
+<td>No sRGB encoding</td>
+<td><a href="04_path_tracer.html">Chapter 4</a></td>
+</tr>
+<tr>
+<td>Everything washed out</td>
+<td>sRGB encoding applied twice</td>
+<td><a href="04_path_tracer.html">Chapter 4</a></td>
+</tr>
+<tr>
+<td>Slightly too dark, worst in corners</td>
+<td>Paths cut off, or roulette without reweighting</td>
+<td><a href="05_is_it_right.html">Chapter 5</a></td>
+</tr>
+<tr>
+<td>Too bright by a factor near 2 or 3</td>
+<td>A forgotten <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow><annotation encoding="application/x-tex">\cos\theta</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>π</mi><annotation encoding="application/x-tex">\pi</annotation></semantics></math></td>
+<td><a href="05_is_it_right.html">Chapter 5</a></td>
+</tr>
+<tr>
+<td>Lit surfaces too bright once you aim at lamps</td>
+<td>Lamps counted twice: by aiming, and again when a path hits them</td>
+<td><a href="06_lights.html">Chapter 6</a></td>
+</tr>
+<tr>
+<td>Brightness changes wrongly with a lamp’s size or distance</td>
+<td>Density per area not converted to solid angle</td>
+<td><a href="06_lights.html">Chapter 6</a></td>
+</tr>
+<tr>
+<td>Lamps missing from mirrors, or no light through glass</td>
+<td>Emission ignored after a <em>specular</em> bounce</td>
+<td><a href="07_glass.html">Chapter 7</a></td>
+</tr>
+<tr>
+<td>Black rims on glass objects</td>
+<td>Wrong normal or inverted ior when leaving; path limit too low</td>
+<td><a href="07_glass.html">Chapter 7</a></td>
+</tr>
+<tr>
+<td>Rough metal looks dirty</td>
+<td>Energy lost between facets</td>
+<td><a href="08_rough.html">Chapter 8</a></td>
+</tr>
+<tr>
+<td>Isolated, very bright pixels</td>
+<td>Rare paths with huge weights: a density that is too low where the light is strong</td>
+<td><a href="12_environment.html">Chapter 12</a></td>
+</tr>
+<tr>
+<td>Solid black or white pixels that never go away</td>
+<td>NaN or infinity. Find the division.</td>
+<td><a href="05_is_it_right.html">Chapter 5</a></td>
+</tr>
+<tr>
+<td>Each pixel shows the same noise pattern</td>
+<td>All pixels have the same random seed</td>
+<td><a href="14_samples.html">Chapter 14</a></td>
+</tr>
+<tr>
+<td>Facets visible in shading</td>
+<td>Per-face normals: interpolate them</td>
+<td><a href="10_triangles.html">Chapter 10</a></td>
+</tr>
+<tr>
+<td>Dark bands where light grazes a smoothed mesh</td>
+<td>Smoothed normals disagree with the real ones; use more triangles</td>
+<td><a href="10_triangles.html">Chapter 10</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="case-1-the-streaky-rook">Case 1: the streaky rook</h2>
+<figure>
+<img src="img/B_uv_bug.webp" width="1012" height="350" loading="lazy" alt="A chess piece for the last chapter. Matte white, with one large light. Far right: a check of its normals, which were fine.">
+<figcaption>
+<p>A chess piece for the last chapter. Matte white, with one large light. Far right: a check of its normals, which were fine.</p>
+</figcaption>
+</figure>
+<p>Dark streaks, only on some triangles. They looked like self-intersection, so I first suspected the offset. The same streaks appeared with flat normals and with the piece at the origin, which ruled out smoothing and precision.</p>
+<p>The real cause was in the triangle test. It wrote its results <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>v</mi><annotation encoding="application/x-tex">v</annotation></semantics></math> <em>before</em> it had finished deciding whether the triangle was hit. If a later triangle was rejected halfway, it had already overwritten the position stored for the correct one. The distance stayed right, but the point did not.</p>
+<p>My test suite compared the fast triangle search with the slow one and passed, because it only compared distances. The test now also checks that the hit point lies at that distance along the ray. Before the fix, 8,381 of the 12,914 rays that hit something had the wrong position.</p>
+<p><strong>Lessons.</strong> Write outputs only on success. And when a bug slips past a test, fix the test too.</p>
+<h2 id="case-2-the-lamp-in-its-own-shadow">Case 2: the lamp in its own shadow</h2>
+<figure>
+<img src="img/B_near_lamp.webp" width="528" height="180" loading="lazy" alt="The ceiling above a large round lamp, from a first version of the last picture in chapter 6.">
+<figcaption>
+<p>The ceiling above a large round lamp, from a first version of the last picture in chapter 6.</p>
+</figcaption>
+</figure>
+<p>See the dark spot above the lamp? In the caption I had explained it as the lamp’s own shadow, in light that comes back up from the floor. That sounds plausible. It is also wrong: direct light is at its <em>strongest</em> there.</p>
+<p>Comparing the two strategies settled it. Following the material gave 0.902, which is the exact answer. Aiming at the lamp gave 0.03.</p>
+<p>Two small safety margins were working against each other. The shadow ray started a little off the surface, <em>closer</em> to the lamp, but still travelled 99.9% of the original distance. For a nearby lamp the first margin was larger than the second, so the ray reached the lamp, and the lamp counted as an obstacle to its own light. The fix is to measure the distance again from the new starting point.</p>
+<p><strong>Lessons.</strong> If you can explain an artefact, check the explanation with a number. And have two ways to compute everything.</p>
+<h2 id="a-method-for-finding-them">A method for finding them</h2>
+<ol type="1">
+<li><strong>Make it small.</strong> One object, one light, one bounce.</li>
+<li><strong>Make it certain.</strong> Choose a case whose answer you can work out on paper, such as a matte floor under a uniform sky, or the furnace.</li>
+<li><strong>Show the insides.</strong> Use normals, distance, throughput or the number of bounces as colours.</li>
+<li><strong>Swap one part.</strong> Try uniform sampling for clever sampling, all triangles for the BVH, one strategy for the other. The mean should never change. If it does, you have found the part.</li>
+</ol>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="A_maths.html"><small>Previous</small>Maths refresher</a><a rel="next" href="C_code.html"><small>Next</small>Code tour and listings</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

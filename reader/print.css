@@ -1,0 +1,36 @@
+/* Only for the PDF: see make_pdf() in build.py. */
+@page { size: A4; margin: 19mm 20mm 21mm; @bottom-center { content: counter(page); font: 9pt "Noto Sans", "Segoe UI", Arial, sans-serif; color: #626266; } }
+:root { color-scheme: light; }
+html, body { background: #fff; }
+body { padding: 0 !important; font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+main { max-width: none; padding: 0; }
+section > p, section > ul, section > ol, section > blockquote, figcaption { max-width: none; }
+section { break-before: page; }
+section:first-child { break-before: auto; }
+h1, .h1 { font-size: 23pt; margin: 0 0 7mm; }
+.h1 { font-family: "Avenir Next", Avenir, "Segoe UI", "Noto Sans", Arial, sans-serif; font-weight: 700; }
+h2 { font-size: 14pt; margin: 8mm 0 2.5mm; }
+h1, h2, h3, .file, .kicker, summary { break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+figure { margin: 5mm 0; break-inside: avoid; }
+figure > img { max-height: 150mm; width: auto; }
+figcaption, table { font-size: 9pt; }
+tr, blockquote { break-inside: avoid; }
+pre { font-size: 7.6pt; line-height: 1.45; padding: 3mm 3.5mm; overflow: visible; margin-bottom: 5mm; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+pre, pre code { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+pre > code.sourceCode > span { display: inline; }
+details:not(.menu) { border: 0; padding: 0; margin-top: 6mm; }
+summary { list-style: none; font-weight: 600; }
+svg { max-width: 150mm; }
+.compare { display: flex; gap: 2mm; max-width: none !important; overflow: visible; }
+.compare img { flex: 1; min-width: 0; width: 50%; }
+.compare .top { position: static; clip-path: none; }
+.compare i, .compare input { display: none; }
+.compare .r { left: calc(50% + 1mm + .5rem); right: auto; }
+.compare.stacked { flex-direction: column; }
+.compare.stacked img { width: 100%; flex: none; }
+.compare.stacked .l { bottom: calc(50% + 1mm + .5rem); } .compare.stacked .r { left: .5rem; }
+.toc h2 { font-size: 10pt; color: var(--soft); margin: 6mm 0 1.5mm; }
+.toc a { display: flex; gap: 4mm; color: var(--ink); text-decoration: none; padding: 1mm 0; font-family: "Avenir Next", Avenir, "Segoe UI", "Noto Sans", Arial, sans-serif; }
+.toc b { font-weight: 400; color: var(--soft); width: 6mm; } .toc span { flex: 1; } .toc i { font-style: normal; font-variant-numeric: tabular-nums; }
+.short { break-inside: avoid; }

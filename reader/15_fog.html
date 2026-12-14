@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fog · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html" aria-current="page"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html" aria-current="page"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 15</p>
+<h1 id="fog">Fog</h1>
+<p>Until now, light only changed when it hit a surface. But air holds dust, water and smoke, and then light can turn around in the middle of nowhere.</p>
+<figure>
+<img src="img/15_beams.webp" width="720" height="720" loading="lazy" alt="A lamp far above a ceiling with three slots, in slightly misty air.">
+<figcaption>
+<p>A lamp far above a ceiling with three slots, in slightly misty air.</p>
+</figcaption>
+</figure>
+<h2 id="three-things-that-can-happen">Three things that can happen</h2>
+<p>As light crosses a fog, over each small stretch some is <strong>absorbed</strong>, some is <strong>scattered</strong> into another direction, and the rest passes. If we call the total chance of an event per unit of length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>σ</mi><annotation encoding="application/x-tex">\sigma</annotation></semantics></math>, the fraction that gets through a distance <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math> untouched is</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>e</mi><mrow><mi>−</mi><mi>σ</mi><mi>d</mi></mrow></msup><mi>.</mi></mrow><annotation encoding="application/x-tex">T(d) = e^{-\sigma d}.</annotation></semantics></math></p>
+<p>That is Beer’s law from chapter 7 again.</p>
+<h2 id="choosing-where-to-turn">Choosing where to turn</h2>
+<p>We treat the first event the way we treat everything: at random, with the right probabilities. The distance until the next event has density <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>σ</mi><msup><mi>e</mi><mrow><mi>−</mi><mi>σ</mi><mi>t</mi></mrow></msup></mrow><annotation encoding="application/x-tex">\sigma e^{-\sigma t}</annotation></semantics></math>. Inversion gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mi>−</mi><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>u</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mi>σ</mi></mrow><annotation encoding="application/x-tex">t = -\ln(1-u)/\sigma</annotation></semantics></math>.</p>
+<ul>
+<li>If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math> is <em>less</em> than the distance to the next surface, the path turns in mid-air.</li>
+<li>Otherwise it reaches the surface, and everything goes on as before.</li>
+</ul>
+<p>The chance of reaching the surface is exactly <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">T(d)</annotation></semantics></math>, so transmittance and probability cancel, and the throughput doesn’t change. It is the same gift as with cosine sampling.</p>
+<h2 id="the-brdf-of-a-droplet">The BRDF of a droplet</h2>
+<p>In mid-air there is no normal and no cosine. Instead of a BRDF there is a <strong>phase function</strong>, which gives the distribution of the new direction. Nearly everyone uses the one that Henyey and Greenstein devised in 1941 for dust between the stars. Its single parameter <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math> says how strongly light keeps going forward.</p>
+<p class="file">
+chapters/15_fog.cpp
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Fog <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> absorb<span class="op">,</span> scatter<span class="op">;</span>                       <span class="co">// chance per unit length of each event</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> g<span class="op">;</span>                                     <span class="co">// -1 scatters back, 0 evenly, 1 onward</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    Vec3 lo <span class="op">=</span> Vec3<span class="op">(-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">),</span> hi <span class="op">=</span> Vec3<span class="op">(</span><span class="dv">1</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">1</span><span class="op">);</span>   <span class="co">// the box that holds the fog</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> density<span class="op">()</span> <span class="at">const</span> <span class="op">{</span> <span class="cf">return</span> absorb <span class="op">+</span> scatter<span class="op">;</span> <span class="op">}</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">// The part of a ray, up to distance d, that lies inside the box.</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> span<span class="op">(</span><span class="at">const</span> Ray <span class="op">&amp;</span>r<span class="op">,</span> <span class="dt">float</span> d<span class="op">,</span> <span class="dt">float</span> <span class="op">&amp;</span>t0<span class="op">,</span> <span class="dt">float</span> <span class="op">&amp;</span>t1<span class="op">)</span> <span class="at">const</span> <span class="op">{</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        t0 <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> t1 <span class="op">=</span> d<span class="op">;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> k <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> k <span class="op">&lt;</span> <span class="dv">3</span><span class="op">;</span> k<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> a <span class="op">=</span> <span class="op">(</span>lo<span class="op">[</span>k<span class="op">]</span> <span class="op">-</span> r<span class="op">.</span>o<span class="op">[</span>k<span class="op">])</span> <span class="op">/</span> r<span class="op">.</span>d<span class="op">[</span>k<span class="op">],</span> b <span class="op">=</span> <span class="op">(</span>hi<span class="op">[</span>k<span class="op">]</span> <span class="op">-</span> r<span class="op">.</span>o<span class="op">[</span>k<span class="op">])</span> <span class="op">/</span> r<span class="op">.</span>d<span class="op">[</span>k<span class="op">];</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>            t0 <span class="op">=</span> <span class="bu">std::</span>max<span class="op">(</span>t0<span class="op">,</span> <span class="bu">std::</span>min<span class="op">(</span>a<span class="op">,</span> b<span class="op">));</span> t1 <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>t1<span class="op">,</span> <span class="bu">std::</span>max<span class="op">(</span>a<span class="op">,</span> b<span class="op">));</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        t1 <span class="op">=</span> <span class="bu">std::</span>max<span class="op">(</span>t0<span class="op">,</span> t1<span class="op">);</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> transmittance<span class="op">(</span><span class="at">const</span> Ray <span class="op">&amp;</span>r<span class="op">,</span> <span class="dt">float</span> d<span class="op">)</span> <span class="at">const</span> <span class="op">{</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> t0<span class="op">,</span> t1<span class="op">;</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        span<span class="op">(</span>r<span class="op">,</span> d<span class="op">,</span> t0<span class="op">,</span> t1<span class="op">);</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">std::</span>exp<span class="op">(-</span>density<span class="op">()</span> <span class="op">*</span> <span class="op">(</span>t1 <span class="op">-</span> t0<span class="op">));</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co">// Henyey and Greenstein&#39;s phase function: the BRDF of a point in the air.</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="co">// c is the cosine between the old direction of travel and the new one.</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">float</span> phase<span class="op">(</span><span class="dt">float</span> c<span class="op">,</span> <span class="dt">float</span> g<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> k <span class="op">=</span> <span class="dv">1</span> <span class="op">+</span> g <span class="op">*</span> g <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> g <span class="op">*</span> c<span class="op">;</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">(</span><span class="dv">1</span> <span class="op">-</span> g <span class="op">*</span> g<span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="dv">4</span> <span class="op">*</span> PI <span class="op">*</span> k <span class="op">*</span> <span class="bu">std::</span>sqrt<span class="op">(</span>k<span class="op">));</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Vec3 sample_phase<span class="op">(</span>Vec3 d<span class="op">,</span> <span class="dt">float</span> g<span class="op">,</span> Vec2 u<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> c<span class="op">;</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span><span class="bu">std::</span>fabs<span class="op">(</span>g<span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-3</span><span class="bu">f</span><span class="op">)</span> c <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> u<span class="op">.</span>x<span class="op">;</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="op">{</span> <span class="dt">float</span> q <span class="op">=</span> <span class="op">(</span><span class="dv">1</span> <span class="op">-</span> g <span class="op">*</span> g<span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="dv">1</span> <span class="op">-</span> g <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> g <span class="op">*</span> u<span class="op">.</span>x<span class="op">);</span> c <span class="op">=</span> <span class="op">(</span><span class="dv">1</span> <span class="op">+</span> g <span class="op">*</span> g <span class="op">-</span> q <span class="op">*</span> q<span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="dv">2</span> <span class="op">*</span> g<span class="op">);</span> <span class="op">}</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> s <span class="op">=</span> <span class="bu">std::</span>sqrt<span class="op">(</span><span class="bu">std::</span>max<span class="op">(</span><span class="fl">0.0</span><span class="bu">f</span><span class="op">,</span> <span class="dv">1</span> <span class="op">-</span> c <span class="op">*</span> c<span class="op">)),</span> phi <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> PI <span class="op">*</span> u<span class="op">.</span>y<span class="op">;</span></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Frame<span class="op">(</span>d<span class="op">).</span>to_world<span class="op">({</span>s <span class="op">*</span> <span class="bu">std::</span>cos<span class="op">(</span>phi<span class="op">),</span> s <span class="op">*</span> <span class="bu">std::</span>sin<span class="op">(</span>phi<span class="op">),</span> c<span class="op">});</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Real mist scatters strongly forward (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math> around 0.8 or more). That is why fog glows when you look toward the sun, and looks dull with the sun behind you.</p>
+<h2 id="the-loop-with-air">The loop, with air</h2>
+<p>The path tracer gets one new branch. At a point in the air it does what it does on a surface: aim at a lamp, then choose a direction, with MIS between the two. Light on its way to or from a lamp now also loses the part that the fog takes.</p>
+<p class="file">
+chapters/15_fog.cpp
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>Vec3 trace_fog<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> <span class="at">const</span> Fog <span class="op">&amp;</span>fog<span class="op">,</span> Ray ray<span class="op">,</span> Sampler <span class="op">&amp;</span>s<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    Vec3 L<span class="op">,</span> beta<span class="op">(</span><span class="dv">1</span><span class="op">),</span> prev <span class="op">=</span> ray<span class="op">.</span>o<span class="op">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> pdf_dir <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> <span class="dt">bool</span> specular <span class="op">=</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> depth <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> depth <span class="op">&lt;</span> <span class="dv">64</span><span class="op">;</span> depth<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        Hit h<span class="op">;</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> found <span class="op">=</span> sc<span class="op">.</span>hit<span class="op">(</span>ray<span class="op">,</span> h<span class="op">);</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="co">// How far does light get before meeting a droplet?</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> t0<span class="op">,</span> t1<span class="op">;</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        fog<span class="op">.</span>span<span class="op">(</span>ray<span class="op">,</span> h<span class="op">.</span>t<span class="op">,</span> t0<span class="op">,</span> t1<span class="op">);</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> t <span class="op">=</span> t0 <span class="op">-</span> <span class="bu">std::</span>log<span class="op">(</span><span class="dv">1</span> <span class="op">-</span> s<span class="op">.</span>next1<span class="op">())</span> <span class="op">/</span> fog<span class="op">.</span>density<span class="op">();</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>t <span class="op">&lt;</span> t1<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>            Vec3 p <span class="op">=</span> ray<span class="op">.</span>o <span class="op">+</span> t <span class="op">*</span> ray<span class="op">.</span>d<span class="op">;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>            beta <span class="op">*=</span> fog<span class="op">.</span>scatter <span class="op">/</span> fog<span class="op">.</span>density<span class="op">();</span> <span class="co">// the rest was absorbed</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>            LightSample ls<span class="op">;</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>sample_light<span class="op">(</span>sc<span class="op">,</span> p<span class="op">,</span> s<span class="op">,</span> ls<span class="op">)</span> <span class="op">&amp;&amp;</span> light_visible<span class="op">(</span>sc<span class="op">,</span> p<span class="op">,</span> p<span class="op">,</span> ls<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>                <span class="dt">float</span> f <span class="op">=</span> phase<span class="op">(</span>dot<span class="op">(</span>ray<span class="op">.</span>d<span class="op">,</span> ls<span class="op">.</span>wi<span class="op">),</span> fog<span class="op">.</span>g<span class="op">);</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>                L <span class="op">+=</span> beta <span class="op">*</span> f <span class="op">*</span> ls<span class="op">.</span>radiance <span class="op">*</span> <span class="op">(</span>fog<span class="op">.</span>transmittance<span class="op">({</span>p<span class="op">,</span> ls<span class="op">.</span>wi<span class="op">},</span> ls<span class="op">.</span>dist<span class="op">)</span> <span class="op">*</span> power_heuristic<span class="op">(</span>ls<span class="op">.</span>pdf<span class="op">,</span> f<span class="op">)</span> <span class="op">/</span> ls<span class="op">.</span>pdf<span class="op">);</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>            Vec3 d <span class="op">=</span> sample_phase<span class="op">(</span>ray<span class="op">.</span>d<span class="op">,</span> fog<span class="op">.</span>g<span class="op">,</span> s<span class="op">.</span>next2<span class="op">());</span>        <span class="co">// weight 1: perfectly sampled</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>            pdf_dir <span class="op">=</span> phase<span class="op">(</span>dot<span class="op">(</span>ray<span class="op">.</span>d<span class="op">,</span> d<span class="op">),</span> fog<span class="op">.</span>g<span class="op">);</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>            specular <span class="op">=</span> <span class="kw">false</span><span class="op">;</span> prev <span class="op">=</span> p<span class="op">;</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>            ray <span class="op">=</span> <span class="op">{</span>p<span class="op">,</span> d<span class="op">};</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span> <span class="cf">else</span> <span class="op">{</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>            <span class="co">// Reached a surface. The chance of getting this far was exactly the</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>            <span class="co">// transmittance, so the two cancel and beta is unchanged.</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(!</span>found<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>dot<span class="op">(</span>ray<span class="op">.</span>d<span class="op">,</span> h<span class="op">.</span>n<span class="op">)</span> <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">&amp;&amp;</span> max_component<span class="op">(</span>sc<span class="op">.</span>mats<span class="op">[</span>h<span class="op">.</span>mat<span class="op">].</span><span class="ex">emit</span><span class="op">)</span> <span class="op">&gt;</span> <span class="dv">0</span><span class="op">)</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>                L <span class="op">+=</span> beta <span class="op">*</span> sc<span class="op">.</span>mats<span class="op">[</span>h<span class="op">.</span>mat<span class="op">].</span><span class="ex">emit</span> <span class="op">*</span> <span class="op">(</span>specular <span class="op">?</span> <span class="dv">1</span> <span class="op">:</span> power_heuristic<span class="op">(</span>pdf_dir<span class="op">,</span> light_pdf<span class="op">(</span>sc<span class="op">,</span> prev<span class="op">,</span> ray<span class="op">.</span>d<span class="op">,</span> <span class="op">&amp;</span>h<span class="op">)));</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>            Surface sf<span class="op">(</span>sc<span class="op">,</span> ray<span class="op">,</span> h<span class="op">);</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>            LightSample ls<span class="op">;</span></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(!</span>is_specular<span class="op">(</span>sf<span class="op">.</span>m<span class="op">)</span> <span class="op">&amp;&amp;</span> sample_light<span class="op">(</span>sc<span class="op">,</span> h<span class="op">.</span>p<span class="op">,</span> s<span class="op">,</span> ls<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>                Vec3 wi <span class="op">=</span> sf<span class="op">.</span>frame<span class="op">.</span>to_local<span class="op">(</span>ls<span class="op">.</span>wi<span class="op">),</span> f <span class="op">=</span> bsdf_eval<span class="op">(</span>sf<span class="op">.</span>m<span class="op">,</span> sf<span class="op">.</span>wo<span class="op">,</span> wi<span class="op">);</span></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> <span class="op">(</span>max_component<span class="op">(</span>f<span class="op">)</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">&amp;&amp;</span> light_visible<span class="op">(</span>sc<span class="op">,</span> offset_point<span class="op">(</span>sf<span class="op">.</span>h<span class="op">,</span> ls<span class="op">.</span>wi<span class="op">),</span> h<span class="op">.</span>p<span class="op">,</span> ls<span class="op">))</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>                    L <span class="op">+=</span> beta <span class="op">*</span> f <span class="op">*</span> ls<span class="op">.</span>radiance <span class="op">*</span> <span class="op">(</span>wi<span class="op">.</span>z <span class="op">*</span> fog<span class="op">.</span>transmittance<span class="op">({</span>h<span class="op">.</span>p<span class="op">,</span> ls<span class="op">.</span>wi<span class="op">},</span> ls<span class="op">.</span>dist<span class="op">)</span> <span class="op">*</span> power_heuristic<span class="op">(</span>ls<span class="op">.</span>pdf<span class="op">,</span> bsdf_pdf<span class="op">(</span>sf<span class="op">.</span>m<span class="op">,</span> sf<span class="op">.</span>wo<span class="op">,</span> wi<span class="op">))</span> <span class="op">/</span> ls<span class="op">.</span>pdf<span class="op">);</span></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>            BsdfSample bs<span class="op">;</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(!</span>bsdf_sample<span class="op">(</span>sf<span class="op">.</span>m<span class="op">,</span> sf<span class="op">.</span>wo<span class="op">,</span> sf<span class="op">.</span>front<span class="op">,</span> s<span class="op">,</span> bs<span class="op">))</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>            Vec3 d <span class="op">=</span> normalize<span class="op">(</span>sf<span class="op">.</span>frame<span class="op">.</span>to_world<span class="op">(</span>bs<span class="op">.</span>wi<span class="op">));</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>            beta <span class="op">*=</span> bs<span class="op">.</span>weight<span class="op">;</span> pdf_dir <span class="op">=</span> bs<span class="op">.</span>pdf<span class="op">;</span> specular <span class="op">=</span> bs<span class="op">.</span>specular<span class="op">;</span> prev <span class="op">=</span> h<span class="op">.</span>p<span class="op">;</span></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>            ray <span class="op">=</span> <span class="op">{</span>offset_point<span class="op">(</span>sf<span class="op">.</span>h<span class="op">,</span> d<span class="op">),</span> d<span class="op">};</span></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>depth <span class="op">&gt;=</span> <span class="dv">3</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> q <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>max_component<span class="op">(</span>beta<span class="op">),</span> <span class="fl">0.95</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>s<span class="op">.</span>next1<span class="op">()</span> <span class="op">&gt;=</span> q<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>            beta <span class="op">*=</span> <span class="dv">1</span> <span class="op">/</span> q<span class="op">;</span></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> L<span class="op">;</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The fog lives in a box, and <code>span</code> finds the part of a ray inside it. In my first version the fog was endless, and it ruined the beam picture: fog right next to the small, fierce lamp produced rare paths of enormous value, and 8,192 samples were not enough to calm them. With the box, 245 samples looked better. <em>Where</em> a scene has no interesting light, it pays to have nothing at all.</p>
+<figure>
+<img src="img/15_density.webp" width="800" height="264" loading="lazy" alt="Nearly clear air, light haze and thick fog.">
+<figcaption>
+<p>Nearly clear air, light haze and thick fog.</p>
+</figcaption>
+</figure>
+<h2 id="where-this-leads">Where this leads</h2>
+<p>Everything translucent is this same process: milk, wax, marble, skin. The “fog” is inside the object and a thousand times denser, and light that enters at one point leaves at another. That is <em>subsurface scattering</em>, and the loop above can already do it, though it needs hundreds of bounces.</p>
+<p>Clouds and smoke vary in density from place to place. Then <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">ln</mi><annotation encoding="application/x-tex">\ln</annotation></semantics></math> no longer gives the distance directly. <em>Delta tracking</em> solves this neatly: pretend the fog has its maximum density everywhere, and at each event roll a die to decide whether it was real.</p>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Change <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math> from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>0.8</mn></mrow><annotation encoding="application/x-tex">-0.8</annotation></semantics></math> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.9</mn><annotation encoding="application/x-tex">0.9</annotation></semantics></math> in the beam picture. How does the brightness of the beams change, seen from the side?</li>
+<li>Put a fog inside a glass sphere, and make a glass of milk.</li>
+<li>Implement delta tracking, with <code>fbm</code> as the density, and you have clouds.</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt: <a href="https://www.pbr-book.org/4ed/Volume_Scattering">Volume scattering</a>, <a href="https://www.pbr-book.org/4ed/Light_Transport_II_Volume_Rendering/Volume_Scattering_Integrators">Volume scattering integrators</a>.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="14_samples.html"><small>Previous</small>Better random numbers</a><a rel="next" href="16_denoise.html"><small>Next</small>Cheating, carefully</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Textures · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html" aria-current="page"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html" aria-current="page"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 11</p>
+<h1 id="textures">Textures</h1>
+<p>Real surfaces are never the same all over. Wood has grain, metal has fingerprints, paint chips. This chapter lets every property of a material vary from point to point.</p>
+<h2 id="one-hook">One hook</h2>
+<p>When a ray hits something, and before we shade it, the material gets a chance to change itself. It receives the hit and may set anything: colour, roughness, even the normal.</p>
+<p class="file">
+chapters/11_textures.cpp
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> marble_texture<span class="op">(</span>Hit <span class="op">&amp;</span>h<span class="op">,</span> Material <span class="op">&amp;</span>m<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    m<span class="op">.</span>color <span class="op">=</span> marble<span class="op">(</span>h<span class="op">.</span>p <span class="op">*</span> <span class="fl">1.6</span><span class="bu">f</span><span class="op">,</span> <span class="op">{</span><span class="fl">0.86</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.85</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.82</span><span class="bu">f</span><span class="op">},</span> <span class="op">{</span><span class="fl">0.16</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.17</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.20</span><span class="bu">f</span><span class="op">});</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> wood_texture<span class="op">(</span>Hit <span class="op">&amp;</span>h<span class="op">,</span> Material <span class="op">&amp;</span>m<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    m<span class="op">.</span>color <span class="op">=</span> wood<span class="op">(</span>h<span class="op">.</span>p<span class="op">,</span> <span class="op">{</span><span class="fl">0.46</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.25</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.11</span><span class="bu">f</span><span class="op">},</span> <span class="op">{</span><span class="fl">0.17</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.075</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.03</span><span class="bu">f</span><span class="op">});</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    m<span class="op">.</span>roughness <span class="op">=</span> <span class="fl">0.38</span><span class="bu">f</span> <span class="op">+</span> <span class="fl">0.25</span><span class="bu">f</span> <span class="op">*</span> fbm<span class="op">(</span>Vec3<span class="op">(</span>h<span class="op">.</span>p<span class="op">.</span>x <span class="op">*</span> <span class="dv">4</span><span class="op">,</span> h<span class="op">.</span>p<span class="op">.</span>y <span class="op">*</span> <span class="dv">60</span><span class="op">,</span> h<span class="op">.</span>p<span class="op">.</span>z <span class="op">*</span> <span class="dv">60</span><span class="op">),</span> <span class="dv">2</span><span class="op">);</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co">// Painted iron: where the noise is high the paint is gone, and rust is left.</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> detail <span class="op">=</span> <span class="dv">3</span><span class="op">;</span>                                  <span class="co">// 1: colour, 2: + roughness, 3: + bumps</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> rust_texture<span class="op">(</span>Hit <span class="op">&amp;</span>h<span class="op">,</span> Material <span class="op">&amp;</span>m<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">auto</span> wear <span class="op">=</span> <span class="op">[](</span>Vec3 p<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> smoothstep<span class="op">(</span><span class="fl">0.52</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.56</span><span class="bu">f</span><span class="op">,</span> fbm<span class="op">(</span>p <span class="op">*</span> <span class="fl">2.2</span><span class="bu">f</span><span class="op">,</span> <span class="dv">6</span><span class="op">));</span> <span class="op">};</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> w <span class="op">=</span> wear<span class="op">(</span>h<span class="op">.</span>p<span class="op">),</span> grain <span class="op">=</span> fbm<span class="op">(</span>h<span class="op">.</span>p <span class="op">*</span> <span class="fl">14.0</span><span class="bu">f</span><span class="op">,</span> <span class="dv">4</span><span class="op">);</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    Vec3 rust <span class="op">=</span> lerp<span class="op">(</span>Vec3<span class="op">(</span><span class="fl">0.12</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.035</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.015</span><span class="bu">f</span><span class="op">),</span> Vec3<span class="op">(</span><span class="fl">0.45</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.17</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.05</span><span class="bu">f</span><span class="op">),</span> grain<span class="op">);</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    m<span class="op">.</span>color <span class="op">=</span> lerp<span class="op">(</span>Vec3<span class="op">(</span><span class="fl">0.05</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.22</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.25</span><span class="bu">f</span><span class="op">),</span> rust<span class="op">,</span> w<span class="op">);</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>detail <span class="op">&gt;=</span> <span class="dv">2</span><span class="op">)</span> m<span class="op">.</span>roughness <span class="op">=</span> lerp<span class="op">(</span><span class="fl">0.18</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.85</span><span class="bu">f</span><span class="op">,</span> w<span class="op">);</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>detail <span class="op">&gt;=</span> <span class="dv">3</span><span class="op">)</span> bump<span class="op">(</span>h<span class="op">,</span> <span class="op">[&amp;](</span>Vec3 p<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> <span class="op">-</span><span class="fl">0.012</span><span class="bu">f</span> <span class="op">*</span> wear<span class="op">(</span>p<span class="op">)</span> <span class="op">+</span> wear<span class="op">(</span>p<span class="op">)</span> <span class="op">*</span> <span class="fl">0.015</span><span class="bu">f</span> <span class="op">*</span> fbm<span class="op">(</span>p <span class="op">*</span> <span class="fl">22.0</span><span class="bu">f</span><span class="op">,</span> <span class="dv">4</span><span class="op">);</span> <span class="op">});</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> hammered_texture<span class="op">(</span>Hit <span class="op">&amp;</span>h<span class="op">,</span> Material <span class="op">&amp;)</span> <span class="op">{</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    bump<span class="op">(</span>h<span class="op">,</span> <span class="op">[](</span>Vec3 p<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> <span class="fl">0.035</span><span class="bu">f</span> <span class="op">*</span> noise<span class="op">(</span>p <span class="op">*</span> <span class="fl">9.0</span><span class="bu">f</span><span class="op">);</span> <span class="op">});</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<figure>
+<img src="img/11_textures.webp" width="800" height="400" loading="lazy" alt="Marble, painted iron with rust, hammered copper, and a wooden table. All of the patterns are computed from the position of the hit point.">
+<figcaption>
+<p>Marble, painted iron with rust, hammered copper, and a wooden table. All of the patterns are computed from the position of the hit point.</p>
+</figcaption>
+</figure>
+<h2 id="images-or-formulas">Images or formulas</h2>
+<p>The usual way to texture something is with <strong>images</strong>. Each vertex of a mesh stores a position in the image, called <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>u</mi><mo>,</mo><mi>v</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(u, v)</annotation></semantics></math>. You interpolate those across the triangle with the same weights as the normals, look up the pixel there, and blend the four nearest pixels so that they don’t show up as blocks. Remember to undo the sRGB encoding of <em>colour</em> images (chapter 4). Roughness and normal maps hold plain numbers, so leave those alone. Sites such as <a href="https://polyhaven.com">Poly Haven</a> and <a href="https://ambientcg.com">ambientCG</a> have excellent free sets.</p>
+<p>Here we use <strong>formulas</strong> instead: no files, no seams, and detail at any distance. Both fit the same hook, since the hit already carries <code>uv</code>.</p>
+<h2 id="noise">Noise</h2>
+<p>Nearly every natural pattern starts with a smooth random function. Give each point of an integer grid a random number, and blend between them:</p>
+<p class="file">
+pt/texture.h
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Value noise: a random number at every integer grid point, blended smoothly.</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">float</span> noise<span class="op">(</span>Vec3 p<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> ix <span class="op">=</span> <span class="op">(</span><span class="dt">int</span><span class="op">)</span><span class="bu">std::</span>floor<span class="op">(</span>p<span class="op">.</span>x<span class="op">),</span> iy <span class="op">=</span> <span class="op">(</span><span class="dt">int</span><span class="op">)</span><span class="bu">std::</span>floor<span class="op">(</span>p<span class="op">.</span>y<span class="op">),</span> iz <span class="op">=</span> <span class="op">(</span><span class="dt">int</span><span class="op">)</span><span class="bu">std::</span>floor<span class="op">(</span>p<span class="op">.</span>z<span class="op">);</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> fx <span class="op">=</span> p<span class="op">.</span>x <span class="op">-</span> ix<span class="op">,</span> fy <span class="op">=</span> p<span class="op">.</span>y <span class="op">-</span> iy<span class="op">,</span> fz <span class="op">=</span> p<span class="op">.</span>z <span class="op">-</span> iz<span class="op">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">auto</span> s <span class="op">=</span> <span class="op">[](</span><span class="dt">float</span> t<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> t <span class="op">*</span> t <span class="op">*</span> t <span class="op">*</span> <span class="op">(</span>t <span class="op">*</span> <span class="op">(</span>t <span class="op">*</span> <span class="dv">6</span> <span class="op">-</span> <span class="dv">15</span><span class="op">)</span> <span class="op">+</span> <span class="dv">10</span><span class="op">);</span> <span class="op">};</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">auto</span> g <span class="op">=</span> <span class="op">[&amp;](</span><span class="dt">int</span> a<span class="op">,</span> <span class="dt">int</span> b<span class="op">,</span> <span class="dt">int</span> c<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> to_unit_float<span class="op">(</span>hash32<span class="op">((</span><span class="dt">uint32_t</span><span class="op">)(</span>ix <span class="op">+</span> a<span class="op">)</span> <span class="op">*</span> <span class="dv">73856093</span><span class="bu">u</span> <span class="op">^</span> <span class="op">(</span><span class="dt">uint32_t</span><span class="op">)(</span>iy <span class="op">+</span> b<span class="op">)</span> <span class="op">*</span> <span class="dv">19349663</span><span class="bu">u</span> <span class="op">^</span> <span class="op">(</span><span class="dt">uint32_t</span><span class="op">)(</span>iz <span class="op">+</span> c<span class="op">)</span> <span class="op">*</span> <span class="dv">83492791</span><span class="bu">u</span><span class="op">));</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">};</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> u <span class="op">=</span> s<span class="op">(</span>fx<span class="op">),</span> v <span class="op">=</span> s<span class="op">(</span>fy<span class="op">),</span> w <span class="op">=</span> s<span class="op">(</span>fz<span class="op">);</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> lerp<span class="op">(</span>lerp<span class="op">(</span>lerp<span class="op">(</span>g<span class="op">(</span><span class="dv">0</span><span class="op">,</span><span class="dv">0</span><span class="op">,</span><span class="dv">0</span><span class="op">),</span> g<span class="op">(</span><span class="dv">1</span><span class="op">,</span><span class="dv">0</span><span class="op">,</span><span class="dv">0</span><span class="op">),</span> u<span class="op">),</span> lerp<span class="op">(</span>g<span class="op">(</span><span class="dv">0</span><span class="op">,</span><span class="dv">1</span><span class="op">,</span><span class="dv">0</span><span class="op">),</span> g<span class="op">(</span><span class="dv">1</span><span class="op">,</span><span class="dv">1</span><span class="op">,</span><span class="dv">0</span><span class="op">),</span> u<span class="op">),</span> v<span class="op">),</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>                lerp<span class="op">(</span>lerp<span class="op">(</span>g<span class="op">(</span><span class="dv">0</span><span class="op">,</span><span class="dv">0</span><span class="op">,</span><span class="dv">1</span><span class="op">),</span> g<span class="op">(</span><span class="dv">1</span><span class="op">,</span><span class="dv">0</span><span class="op">,</span><span class="dv">1</span><span class="op">),</span> u<span class="op">),</span> lerp<span class="op">(</span>g<span class="op">(</span><span class="dv">0</span><span class="op">,</span><span class="dv">1</span><span class="op">,</span><span class="dv">1</span><span class="op">),</span> g<span class="op">(</span><span class="dv">1</span><span class="op">,</span><span class="dv">1</span><span class="op">,</span><span class="dv">1</span><span class="op">),</span> u<span class="op">),</span> v<span class="op">),</span> w<span class="op">);</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co">// Add finer and finer layers, each half as strong. Result in [0, 1].</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">float</span> fbm<span class="op">(</span>Vec3 p<span class="op">,</span> <span class="dt">int</span> octaves<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> sum <span class="op">=</span> <span class="dv">0</span><span class="op">,</span> amp <span class="op">=</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">,</span> total <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> octaves<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>        sum <span class="op">+=</span> amp <span class="op">*</span> noise<span class="op">(</span>p<span class="op">);</span> total <span class="op">+=</span> amp<span class="op">;</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> p <span class="op">*</span> <span class="fl">2.03</span><span class="bu">f</span> <span class="op">+</span> Vec3<span class="op">(</span><span class="fl">17.1</span><span class="bu">f</span><span class="op">,</span> <span class="fl">31.7</span><span class="bu">f</span><span class="op">,</span> <span class="fl">11.3</span><span class="bu">f</span><span class="op">);</span> amp <span class="op">*=</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sum <span class="op">/</span> total<span class="op">;</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>A single layer looks like soft blobs. <code>fbm</code> (<em>fractal Brownian motion</em>) adds layers that are each twice as fine and half as strong, as in clouds, mountains and stains: the same structure at every scale.</p>
+<p>The rest is play. Marble uses noise to distort where it looks up other noise, and draws a vein where the result crosses a middle value. Wood is rings around an imaginary trunk, disturbed a little. There is no physics in it, only looking hard at real marble and wood.</p>
+<h2 id="roughness-does-the-work">Roughness does the work</h2>
+<figure>
+<img src="img/11_layers.webp" width="800" height="264" loading="lazy" alt="Left: only the colour varies. Middle: the roughness varies too. Right: bumps as well.">
+<figcaption>
+<p>Left: only the colour varies. Middle: the roughness varies too. Right: bumps as well.</p>
+</figcaption>
+</figure>
+<p>In the left image the rust is as shiny as the paint, so it looks like a print on a smooth ball. Varying the roughness makes it into a different <em>material</em>. Highlights are what tells our eyes what something is made of, and they depend on roughness and normals far more than on colour.</p>
+<blockquote>
+<p>If you have an hour to improve a picture, spend it on roughness, not on colour.</p>
+</blockquote>
+<h2 id="bumps-without-geometry">Bumps without geometry</h2>
+<p>Shading depends on the normal, so if we tilt the normal, the surface looks bumpy although it is still flat:</p>
+<p class="file">
+pt/texture.h
+</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Tilt the shading normal as if the surface were displaced by height(p).</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">template</span> <span class="op">&lt;</span><span class="kw">class</span> F<span class="op">&gt;</span> <span class="dt">void</span> bump<span class="op">(</span>Hit <span class="op">&amp;</span>h<span class="op">,</span> F height<span class="op">,</span> <span class="dt">float</span> e <span class="op">=</span> <span class="fl">1e-3</span><span class="bu">f</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> c <span class="op">=</span> height<span class="op">(</span>h<span class="op">.</span>p<span class="op">);</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    Vec3 g <span class="op">=</span> Vec3<span class="op">(</span>height<span class="op">(</span>h<span class="op">.</span>p <span class="op">+</span> Vec3<span class="op">(</span>e<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">))</span> <span class="op">-</span> c<span class="op">,</span> height<span class="op">(</span>h<span class="op">.</span>p <span class="op">+</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> e<span class="op">,</span> <span class="dv">0</span><span class="op">))</span> <span class="op">-</span> c<span class="op">,</span> height<span class="op">(</span>h<span class="op">.</span>p <span class="op">+</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> e<span class="op">))</span> <span class="op">-</span> c<span class="op">)</span> <span class="op">/</span> e<span class="op">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    h<span class="op">.</span>ns <span class="op">=</span> normalize<span class="op">(</span>h<span class="op">.</span>ns <span class="op">-</span> <span class="op">(</span>g <span class="op">-</span> h<span class="op">.</span>ns <span class="op">*</span> dot<span class="op">(</span>g<span class="op">,</span> h<span class="op">.</span>ns<span class="op">)));</span>    <span class="co">// only the slope along the surface counts</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The function measures how steeply a height pattern rises in each direction, and leans the normal away from the slope. A <em>normal map</em> is the same idea with the normals stored in an image.</p>
+<p>The trick has limits. The outline stays smooth, and the bumps cast no shadows on each other. It is also possible for a tilted normal and the real surface to disagree about whether a direction points outward. <code>Surface::consistent</code> checks for that, because otherwise light would leak through.</p>
+<p class="file">
+pt/integrator.h
+</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Everything the integrator needs to know about a hit point.</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Surface <span class="op">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    Hit h<span class="op">;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    Material m<span class="op">;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    Frame frame<span class="op">;</span>                                 <span class="co">// z points to the side we came from</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    Vec3 wo<span class="op">;</span>                                     <span class="co">// local</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> front<span class="op">;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    Surface<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> <span class="at">const</span> Ray <span class="op">&amp;</span>ray<span class="op">,</span> <span class="at">const</span> Hit <span class="op">&amp;</span>hit<span class="op">)</span> <span class="op">:</span> h<span class="op">(</span>hit<span class="op">),</span> m<span class="op">(</span>sc<span class="op">.</span>mats<span class="op">[</span>hit<span class="op">.</span>mat<span class="op">]),</span> frame<span class="op">(</span>hit<span class="op">.</span>n<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>m<span class="op">.</span>texture<span class="op">)</span> m<span class="op">.</span>texture<span class="op">(</span>h<span class="op">,</span> m<span class="op">);</span>          <span class="co">// may change colour, roughness, normal...</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        front <span class="op">=</span> dot<span class="op">(</span>ray<span class="op">.</span>d<span class="op">,</span> h<span class="op">.</span>n<span class="op">)</span> <span class="op">&lt;</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>        Vec3 n <span class="op">=</span> front <span class="op">?</span> h<span class="op">.</span>n <span class="op">:</span> <span class="op">-</span>h<span class="op">.</span>n<span class="op">,</span> ns <span class="op">=</span> front <span class="op">?</span> h<span class="op">.</span>ns <span class="op">:</span> <span class="op">-</span>h<span class="op">.</span>ns<span class="op">;</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>dot<span class="op">(-</span>ray<span class="op">.</span>d<span class="op">,</span> ns<span class="op">)</span> <span class="op">&lt;=</span> <span class="fl">1e-4</span><span class="bu">f</span><span class="op">)</span> ns <span class="op">=</span> n<span class="op">;</span>    <span class="co">// a smoothed normal facing away from us: ignore it</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>        frame <span class="op">=</span> Frame<span class="op">(</span>ns<span class="op">);</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>        wo <span class="op">=</span> frame<span class="op">.</span>to_local<span class="op">(-</span>ray<span class="op">.</span>d<span class="op">);</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Shading and geometric normals must agree on which side w is.</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> consistent<span class="op">(</span>Vec3 w_world<span class="op">,</span> Vec3 w_local<span class="op">)</span> <span class="at">const</span> <span class="op">{</span> <span class="cf">return</span> <span class="op">(</span>dot<span class="op">(</span>w_world<span class="op">,</span> h<span class="op">.</span>n<span class="op">)</span> <span class="op">&gt;</span> <span class="dv">0</span><span class="op">)</span> <span class="op">==</span> <span class="op">((</span>w_local<span class="op">.</span>z <span class="op">&gt;</span> <span class="dv">0</span><span class="op">)</span> <span class="op">==</span> front<span class="op">);</span> <span class="op">}</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span></code></pre></div>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Write a leather, concrete or brushed steel material. Start from a photo, and describe in words what varies and at what scale.</li>
+<li>Load an image and use it as a texture, with <code>h.uv</code>. Write it out first as a PPM file with ImageMagick: that format takes ten lines to read.</li>
+<li>Add fingerprints: patches of slightly higher roughness on an otherwise clean surface.</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt: <a href="https://www.pbr-book.org/4ed/Textures_and_Materials">Textures and materials</a>. Inigo Quilez has <a href="https://iquilezles.org/articles/">beautiful articles</a> about noise and patterns, including <a href="https://iquilezles.org/articles/warp/">domain warping</a>, the marble trick.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="10_triangles.html"><small>Previous</small>Triangles, a great many of them</a><a rel="next" href="12_environment.html"><small>Next</small>Light from everywhere</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

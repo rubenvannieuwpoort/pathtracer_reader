@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The first path tracer · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html" aria-current="page"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html" aria-current="page"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 4</p>
+<h1 id="the-first-path-tracer">The first path tracer</h1>
+<p>The light arriving at a point is the light leaving some other point. So the rendering equation contains itself, which suggests recursion: to estimate the light at one point, trace a random ray, and estimate the light at the point <em>it</em> hits.</p>
+<h2 id="from-recursion-to-a-loop">From recursion to a loop</h2>
+<p>If each point sent out ten rays, five bounces would need a hundred thousand of them. Send just one. The estimate stays correct on average, and what we follow is now a single <strong>path</strong> that wanders through the scene until it finds a light or gives up.</p>
+<figure class="diagram">
+<svg viewBox="0 0 700 248" role="img" aria-label="A path from the camera to a light, with its throughput at each bounce">
+<line class="ink" x1="120.0" y1="214.0" x2="690.0" y2="214.0"/><line class="ink" x1="300.0" y1="56.0" x2="470.0" y2="56.0"/><rect class="f2" x="605" y="22" width="70" height="6"/><line class="ink c1" x1="40.0" y1="70.0" x2="210.0" y2="210.0"/><line class="ink c1" x1="210.0" y1="210.0" x2="400.0" y2="60.0"/><line class="ink c1" x1="400.0" y1="60.0" x2="520.0" y2="210.0"/><line class="ink c1" x1="520.0" y1="210.0" x2="640.0" y2="30.0"/><circle class="f1" cx="40" cy="70" r="5"/><circle class="f1" cx="210" cy="210" r="5"/><circle class="f1" cx="400" cy="60" r="5"/><circle class="f1" cx="520" cy="210" r="5"/><text class="" x="24" y="56" text-anchor="start">camera</text><text class="" x="210" y="236" text-anchor="middle">β = color₁</text><text class="" x="385" y="44" text-anchor="middle">β = color₁ color₂</text><text class="" x="520" y="236" text-anchor="middle">β = color₁ color₂ color₃</text><text class="" x="598" y="18" text-anchor="middle">light: add β × emit</text>
+</svg>
+<figcaption>
+<p>A path, followed backwards from the camera. The throughput β is the product of everything that happened so far: the fraction of any light found at the end that would make it back to the camera.</p>
+</figcaption>
+</figure>
+<p>A path needs no recursion, only one running product. Call it the <strong>throughput</strong>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>. It starts at 1, and each bounce multiplies it by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mi>/</mi><mi>p</mi></mrow><annotation encoding="application/x-tex">f\cos\theta/p</annotation></semantics></math>. Whenever the path runs into something that glows, we add <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>×</mo></mrow><annotation encoding="application/x-tex">\beta \times</annotation></semantics></math> its emission to the pixel.</p>
+<p class="file">
+chapters/04_path_tracer.cpp
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>Vec3 path<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> Ray ray<span class="op">,</span> Sampler <span class="op">&amp;</span>s<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    Vec3 L<span class="op">;</span>                                      <span class="co">// light gathered so far</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    Vec3 beta<span class="op">(</span><span class="dv">1</span><span class="op">);</span>                                <span class="co">// throughput: the fraction that survives to the camera</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> depth <span class="op">=</span> <span class="dv">0</span><span class="op">;;</span> depth<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        Hit h<span class="op">;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(!</span>sc<span class="op">.</span>hit<span class="op">(</span>ray<span class="op">,</span> h<span class="op">))</span> <span class="cf">break</span><span class="op">;</span>              <span class="co">// left the room</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        <span class="at">const</span> Material <span class="op">&amp;</span>m <span class="op">=</span> sc<span class="op">.</span>mats<span class="op">[</span>h<span class="op">.</span>mat<span class="op">];</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> front <span class="op">=</span> dot<span class="op">(</span>ray<span class="op">.</span>d<span class="op">,</span> h<span class="op">.</span>n<span class="op">)</span> <span class="op">&lt;</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>front<span class="op">)</span> L <span class="op">+=</span> beta <span class="op">*</span> m<span class="op">.</span><span class="ex">emit</span><span class="op">;</span>           <span class="co">// ran into a light</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>depth <span class="op">==</span> max_bounces<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        Vec3 wi <span class="op">=</span> sample_cosine_hemisphere<span class="op">(</span>s<span class="op">.</span>next2<span class="op">());</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        beta <span class="op">*=</span> m<span class="op">.</span>color<span class="op">;</span>                         <span class="co">// f * cos / pdf = (color / pi) * cos / (cos / pi)</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>depth <span class="op">&gt;=</span> <span class="dv">3</span><span class="op">)</span> <span class="op">{</span>                        <span class="co">// Russian roulette</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> q <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>max_component<span class="op">(</span>beta<span class="op">),</span> <span class="fl">0.95</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>s<span class="op">.</span>next1<span class="op">()</span> <span class="op">&gt;=</span> q<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>            beta <span class="op">*=</span> <span class="dv">1</span> <span class="op">/</span> q<span class="op">;</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>        Vec3 d <span class="op">=</span> Frame<span class="op">(</span>front <span class="op">?</span> h<span class="op">.</span>n <span class="op">:</span> <span class="op">-</span>h<span class="op">.</span>n<span class="op">).</span>to_world<span class="op">(</span>wi<span class="op">);</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>        ray <span class="op">=</span> <span class="op">{</span>offset_point<span class="op">(</span>h<span class="op">,</span> d<span class="op">),</span> d<span class="op">};</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> L<span class="op">;</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>That is a complete, correct path tracer.</p>
+<h2 id="when-to-stop">When to stop</h2>
+<p>Light can bounce forever, but we can’t. If we cut paths off after a fixed number of bounces, we lose a little light, and the picture is slightly too dark however long we render. That is <em>bias</em>.</p>
+<p><strong>Russian roulette</strong> avoids it. At each bounce the path survives with probability <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math>. If it survives, divide <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math> by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math>. On average nothing changes: a fraction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math> of the paths each count <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>q</mi></mrow><annotation encoding="application/x-tex">1/q</annotation></semantics></math> times as much. We choose <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math> from the throughput itself, so that paths which can hardly contribute any more are usually dropped and important ones usually live. The first three bounces are exempt, because they carry most of the picture.</p>
+<h2 id="the-cornell-box">The Cornell box</h2>
+<p>Our test scene was built for real at Cornell University in the 1980s, so that renderings could be compared with measurements. It has a lamp, two boxes, and one red and one green wall.</p>
+<p class="file">
+chapters/cornell.h
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// The room spans x and z from -1 to 1, and y from 0 to 2. The front is open.</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Scene cornell_room<span class="op">(</span>Vec3 lamp <span class="op">=</span> Vec3<span class="op">(</span><span class="dv">17</span><span class="op">,</span> <span class="dv">12</span><span class="op">,</span> <span class="dv">6</span><span class="op">),</span> <span class="dt">float</span> lamp_size <span class="op">=</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    Scene sc<span class="op">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> white <span class="op">=</span> sc<span class="op">.</span>add<span class="op">(</span>diffuse<span class="op">({</span><span class="fl">0.73</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.73</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.73</span><span class="bu">f</span><span class="op">}));</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> red   <span class="op">=</span> sc<span class="op">.</span>add<span class="op">(</span>diffuse<span class="op">({</span><span class="fl">0.65</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.05</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.05</span><span class="bu">f</span><span class="op">}));</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> green <span class="op">=</span> sc<span class="op">.</span>add<span class="op">(</span>diffuse<span class="op">({</span><span class="fl">0.12</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.45</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.15</span><span class="bu">f</span><span class="op">}));</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> l     <span class="op">=</span> sc<span class="op">.</span>add<span class="op">(</span>light<span class="op">(</span>lamp<span class="op">));</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    sc<span class="op">.</span>quad<span class="op">({-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">},</span>  <span class="op">{</span><span class="dv">2</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span> <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="dv">2</span><span class="op">},</span> white<span class="op">);</span>                 <span class="co">// floor</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    sc<span class="op">.</span>quad<span class="op">({-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">},</span> <span class="op">{</span><span class="dv">2</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span> <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">2</span><span class="op">},</span>  white<span class="op">);</span>                 <span class="co">// ceiling</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    sc<span class="op">.</span>quad<span class="op">({-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">},</span> <span class="op">{</span><span class="dv">2</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span> <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span>  white<span class="op">);</span>                 <span class="co">// back</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    sc<span class="op">.</span>quad<span class="op">({-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">},</span>  <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="dv">2</span><span class="op">},</span> <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span> red<span class="op">);</span>                   <span class="co">// left</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    sc<span class="op">.</span>quad<span class="op">({</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">},</span>  <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">2</span><span class="op">},</span> <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span>  green<span class="op">);</span>                 <span class="co">// right</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> s <span class="op">=</span> lamp_size<span class="op">;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    sc<span class="op">.</span>quad<span class="op">({-</span>s <span class="op">/</span> <span class="dv">2</span><span class="op">,</span> <span class="fl">1.995</span><span class="bu">f</span><span class="op">,</span> <span class="op">-</span>s <span class="op">/</span> <span class="dv">2</span><span class="op">},</span> <span class="op">{</span>s<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span> <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> s<span class="op">},</span> l<span class="op">);</span>         <span class="co">// lamp, facing down</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sc<span class="op">;</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Camera cornell_camera<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    Camera c<span class="op">;</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    c<span class="op">.</span>pos <span class="op">=</span> <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="fl">4.9</span><span class="bu">f</span><span class="op">};</span> c<span class="op">.</span>look_at <span class="op">=</span> <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">};</span> c<span class="op">.</span>fov <span class="op">=</span> <span class="dv">29</span><span class="op">;</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> c<span class="op">;</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Scene cornell_boxes<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    Scene sc <span class="op">=</span> cornell_room<span class="op">();</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> white <span class="op">=</span> <span class="dv">0</span><span class="op">;</span>                               <span class="co">// the first material added above</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    sc<span class="op">.</span>box<span class="op">({-</span><span class="fl">0.33</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.60</span><span class="bu">f</span><span class="op">,</span> <span class="op">-</span><span class="fl">0.28</span><span class="bu">f</span><span class="op">},</span> <span class="op">{</span><span class="fl">0.6</span><span class="bu">f</span><span class="op">,</span> <span class="fl">1.2</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.6</span><span class="bu">f</span><span class="op">},</span> <span class="fl">0.30</span><span class="bu">f</span><span class="op">,</span> white<span class="op">);</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    sc<span class="op">.</span>box<span class="op">({</span><span class="fl">0.35</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.30</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.32</span><span class="bu">f</span><span class="op">},</span>   <span class="op">{</span><span class="fl">0.6</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.6</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.6</span><span class="bu">f</span><span class="op">},</span> <span class="op">-</span><span class="fl">0.30</span><span class="bu">f</span><span class="op">,</span> white<span class="op">);</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sc<span class="op">;</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<figure>
+<img src="img/04_cornell.webp" width="720" height="720" loading="lazy" alt="The Cornell box, with 8,192 paths for each pixel. Look at the sides of the two boxes: the red and green on them is light that bounced off the walls. The ceiling is lit only by light coming back up.">
+<figcaption>
+<p>The Cornell box, with 8,192 paths for each pixel. Look at the sides of the two boxes: the red and green on them is light that bounced off the walls. The ceiling is lit only by light coming back up.</p>
+</figcaption>
+</figure>
+<p>Compare this with the last picture of chapter 1. The difference is <em>global illumination</em>: light that arrives by way of other surfaces. Here it is built up one bounce at a time:</p>
+<figure>
+<img src="img/04_bounces.webp" width="800" height="264" loading="lazy" alt="Light after at most 1, 2 and 3 bounces. With one bounce the ceiling and the shadows are black. The second adds the coloured reflections. After the third, changes become hard to see.">
+<figcaption>
+<p>Light after at most 1, 2 and 3 bounces. With one bounce the ceiling and the shadows are black. The second adds the coloured reflections. After the third, changes become hard to see.</p>
+</figcaption>
+</figure>
+<h2 id="from-light-to-pixels">From light to pixels</h2>
+<p>The numbers we compute are proportional to light. Image files are not: they store roughly the square root, because our eyes are better at telling dark shades apart than bright ones. The conversion is called sRGB encoding.</p>
+<p class="file">
+pt/image.h
+</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Linear light to the non-linear encoding that image files and screens expect.</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">float</span> srgb_encode<span class="op">(</span><span class="dt">float</span> x<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> clampf<span class="op">(</span>x<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">);</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x <span class="op">&lt;=</span> <span class="fl">0.0031308</span><span class="bu">f</span> <span class="op">?</span> <span class="fl">12.92</span><span class="bu">f</span> <span class="op">*</span> x <span class="op">:</span> <span class="fl">1.055</span><span class="bu">f</span> <span class="op">*</span> <span class="bu">std::</span>pow<span class="op">(</span>x<span class="op">,</span> <span class="dv">1</span> <span class="op">/</span> <span class="fl">2.4</span><span class="bu">f</span><span class="op">)</span> <span class="op">-</span> <span class="fl">0.055</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Forgetting it is a classic mistake that makes everything too dark and contrasty, and people then “fix” it by adding fake lights. Do all arithmetic in linear light, and encode once, at the very end.</p>
+<p>Values above 1 are simply cut off for now. The lamp has radiance 17, so it shows up as flat white. <a href="13_camera.html">Chapter 13</a> treats this properly.</p>
+<h2 id="the-price">The price</h2>
+<figure>
+<img src="img/04_noise.webp" width="800" height="264" loading="lazy" alt="16, 256 and 4,096 paths for each pixel.">
+<figcaption>
+<p>16, 256 and 4,096 paths for each pixel.</p>
+</figcaption>
+</figure>
+<p>Each picture here has sixteen times as many paths as the one before, and so a quarter of the noise. The problem is not that our estimate is wrong, but that it is <em>unlucky</em>. A path adds nothing unless it happens to run into the lamp, and the lamp is small. At 16 paths, most pixels have seen no light at all.</p>
+<p>In chapter 6 we will stop waiting for luck. First, something more important: how do we know any of this is right?</p>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Make the lamp four times smaller and four times as bright. The picture should be the same apart from the shadows’ edges. What about the noise?</li>
+<li>Remove the Russian roulette and cut paths off at 5 bounces. How much darker does the image get? Now paint the walls with albedo 0.95 and try again.</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt: <a href="https://www.pbr-book.org/4ed/Light_Transport_I_Surface_Reflection/Path_Tracing">Path tracing</a>, <a href="https://www.pbr-book.org/4ed/Light_Transport_I_Surface_Reflection/A_Simple_Path_Tracer">A simple path tracer</a>. Kevin Beason’s <a href="https://www.kevinbeason.com/smallpt/">smallpt</a> is a famous path tracer in 99 lines, and you can now read it.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="03_light.html"><small>Previous</small>Light</a><a rel="next" href="05_is_it_right.html"><small>Next</small>Is it right?</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light from everywhere · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html" aria-current="page"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html" aria-current="page"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 12</p>
+<h1 id="light-from-everywhere">Light from everywhere</h1>
+<p>Our scenes have been lit by lamps, or by a plain sky. Real light is messier: windows, clouds, a white wall on the left, the photographer’s shirt. This chapter lights a scene with a <em>picture of the surroundings</em>, which is the cheapest way to make a render look real.</p>
+<h2 id="the-map">The map</h2>
+<p>An <strong>environment map</strong> stores the radiance arriving from every direction, as an image. The horizontal axis is the compass direction, and the vertical one runs from straight up to straight down. It is treated as infinitely far away, so a ray that hits nothing looks up its direction there.</p>
+<p>It has to be an image of <em>light</em>, not a normal photo. The sun is hundreds of thousands of times brighter than blue sky, and that ratio is what casts shadows. Ordinary image files stop at 255. The <code>.hdr</code> format stores a shared exponent with each pixel, so it can hold such ranges. The code reads those files, and <a href="https://polyhaven.com/hdris">Poly Haven</a> has hundreds of free ones. Here we compute our own, so that nothing needs downloading:</p>
+<p class="file">
+chapters/12_environment.cpp
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>Env noon <span class="op">=</span> make_env<span class="op">(</span><span class="dv">2048</span><span class="op">,</span> <span class="dv">1024</span><span class="op">,</span> <span class="op">[](</span>Vec3 d<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> simple_sky<span class="op">(</span>d<span class="op">,</span> normalize<span class="op">(</span>Vec3<span class="op">(-</span><span class="fl">0.5</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.9</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">)),</span> Vec3<span class="op">(</span><span class="fl">2.4</span><span class="bu">f</span><span class="op">,</span> <span class="fl">2.2</span><span class="bu">f</span><span class="op">,</span> <span class="fl">1.9</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.01</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="op">});</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>Env dusk <span class="op">=</span> make_env<span class="op">(</span><span class="dv">2048</span><span class="op">,</span> <span class="dv">1024</span><span class="op">,</span> <span class="op">[](</span>Vec3 d<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    Vec3 warm <span class="op">=</span> lerp<span class="op">(</span>Vec3<span class="op">(</span><span class="fl">1.0</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.45</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.18</span><span class="bu">f</span><span class="op">),</span> Vec3<span class="op">(</span><span class="fl">0.10</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.14</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.35</span><span class="bu">f</span><span class="op">),</span> <span class="bu">std::</span>pow<span class="op">(</span><span class="bu">std::</span>max<span class="op">(</span>d<span class="op">.</span>y<span class="op">,</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.4</span><span class="bu">f</span><span class="op">));</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> warm <span class="op">*</span> <span class="fl">0.35</span><span class="bu">f</span> <span class="op">+</span> simple_sky<span class="op">(</span>d<span class="op">,</span> normalize<span class="op">(</span>Vec3<span class="op">(-</span><span class="fl">0.8</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.16</span><span class="bu">f</span><span class="op">,</span> <span class="op">-</span><span class="fl">0.35</span><span class="bu">f</span><span class="op">)),</span> Vec3<span class="op">(</span><span class="fl">3.2</span><span class="bu">f</span><span class="op">,</span> <span class="fl">1.3</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.45</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.02</span><span class="bu">f</span><span class="op">)</span> <span class="op">*</span> <span class="fl">0.35</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="op">});</span></span></code></pre></div>
+<figure>
+<img src="img/12_noon.webp" width="800" height="450" loading="lazy" alt="Midday sun. The shadows are blue because they are lit by the sky and not by the sun. We did nothing to get that.">
+<figcaption>
+<p>Midday sun. The shadows are blue because they are lit by the sky and not by the sun. We did nothing to get that.</p>
+</figcaption>
+</figure>
+<figure>
+<img src="img/12_moods.webp" width="800" height="224" loading="lazy" alt="The same scene at dusk and in a studio. Only the map has changed.">
+<figcaption>
+<p>The same scene at dusk and in a studio. Only the map has changed.</p>
+</figcaption>
+</figure>
+<h2 id="finding-the-sun">Finding the sun</h2>
+<p>In our map the sun covers about one part in forty thousand of all directions. A random direction almost never finds it, and when it does, it brings an enormous value. So sample the map in proportion to its brightness.</p>
+<p>That is the inversion method from chapter 2, on a grid of pixels. Make a running total of the brightness of each row, and pick a row by finding where a random number falls in it. Then do the same for the columns within that row.</p>
+<p class="file">
+pt/env.h
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// A latitude-longitude map: x is the compass direction, y runs from straight</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">// up (top row) to straight down (bottom row).</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Env <span class="op">{</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    Image img<span class="op">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>vector<span class="op">&lt;</span><span class="dt">float</span><span class="op">&gt;</span> row_cdf<span class="op">,</span> col_cdf<span class="op">;</span>         <span class="co">// cumulative sums for sampling</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> total <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">static</span> Vec2 dir_to_uv<span class="op">(</span>Vec3 d<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> <span class="op">{</span><span class="bu">std::</span>atan2<span class="op">(</span>d<span class="op">.</span>z<span class="op">,</span> d<span class="op">.</span>x<span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="dv">2</span> <span class="op">*</span> PI<span class="op">)</span> <span class="op">+</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">,</span> <span class="bu">std::</span>acos<span class="op">(</span>clampf<span class="op">(</span>d<span class="op">.</span>y<span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">1</span><span class="op">))</span> <span class="op">/</span> PI<span class="op">};</span> <span class="op">}</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">static</span> Vec3 uv_to_dir<span class="op">(</span>Vec2 uv<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> phi <span class="op">=</span> <span class="op">(</span>uv<span class="op">.</span>x <span class="op">-</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">)</span> <span class="op">*</span> <span class="dv">2</span> <span class="op">*</span> PI<span class="op">,</span> th <span class="op">=</span> uv<span class="op">.</span>y <span class="op">*</span> PI<span class="op">;</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">{</span><span class="bu">std::</span>sin<span class="op">(</span>th<span class="op">)</span> <span class="op">*</span> <span class="bu">std::</span>cos<span class="op">(</span>phi<span class="op">),</span> <span class="bu">std::</span>cos<span class="op">(</span>th<span class="op">),</span> <span class="bu">std::</span>sin<span class="op">(</span>th<span class="op">)</span> <span class="op">*</span> <span class="bu">std::</span>sin<span class="op">(</span>phi<span class="op">)};</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="co">// How often to pick a pixel: its brightness, times sin(theta) because rows</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="co">// near the poles cover less sky. The small floor keeps every pdf above 0.</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> weight<span class="op">(</span><span class="dt">int</span> x<span class="op">,</span> <span class="dt">int</span> y<span class="op">)</span> <span class="at">const</span> <span class="op">{</span> <span class="cf">return</span> <span class="op">(</span>luminance<span class="op">(</span>img<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">))</span> <span class="op">+</span> <span class="va">floor_</span><span class="op">)</span> <span class="op">*</span> <span class="bu">std::</span>sin<span class="op">(</span>PI <span class="op">*</span> <span class="op">(</span>y <span class="op">+</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">)</span> <span class="op">/</span> img<span class="op">.</span>h<span class="op">);</span> <span class="op">}</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> build<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> w <span class="op">=</span> img<span class="op">.</span>w<span class="op">,</span> h <span class="op">=</span> img<span class="op">.</span>h<span class="op">;</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> sum <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span><span class="kw">auto</span> <span class="op">&amp;</span>p <span class="op">:</span> img<span class="op">.</span>px<span class="op">)</span> sum <span class="op">+=</span> luminance<span class="op">(</span>p<span class="op">);</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>        <span class="va">floor_</span> <span class="op">=</span> <span class="dt">float</span><span class="op">(</span><span class="fl">0.01</span> <span class="op">*</span> sum <span class="op">/</span> img<span class="op">.</span>px<span class="op">.</span>size<span class="op">()</span> <span class="op">+</span> <span class="fl">1e-9</span><span class="op">);</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>        row_cdf<span class="op">.</span>assign<span class="op">(</span>h <span class="op">+</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>        col_cdf<span class="op">.</span>assign<span class="op">((</span><span class="dt">size_t</span><span class="op">)(</span>w <span class="op">+</span> <span class="dv">1</span><span class="op">)</span> <span class="op">*</span> h<span class="op">,</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>        <span class="bu">std::</span>vector<span class="op">&lt;</span><span class="dt">double</span><span class="op">&gt;</span> rows<span class="op">(</span>h<span class="op">);</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>        total <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> y <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> y <span class="op">&lt;</span> h<span class="op">;</span> y<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>            <span class="dt">double</span> r <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> x <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> x <span class="op">&lt;</span> w<span class="op">;</span> x<span class="op">++)</span> r <span class="op">+=</span> weight<span class="op">(</span>x<span class="op">,</span> y<span class="op">);</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>            <span class="dt">double</span> c <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> x <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> x <span class="op">&lt;</span> w<span class="op">;</span> x<span class="op">++)</span> <span class="op">{</span> c <span class="op">+=</span> weight<span class="op">(</span>x<span class="op">,</span> y<span class="op">);</span> col_cdf<span class="op">[(</span><span class="dt">size_t</span><span class="op">)</span>y <span class="op">*</span> <span class="op">(</span>w <span class="op">+</span> <span class="dv">1</span><span class="op">)</span> <span class="op">+</span> x <span class="op">+</span> <span class="dv">1</span><span class="op">]</span> <span class="op">=</span> <span class="dt">float</span><span class="op">(</span>c <span class="op">/</span> r<span class="op">);</span> <span class="op">}</span></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>            rows<span class="op">[</span>y<span class="op">]</span> <span class="op">=</span> r<span class="op">;</span> total <span class="op">+=</span> r<span class="op">;</span></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> c <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> y <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> y <span class="op">&lt;</span> h<span class="op">;</span> y<span class="op">++)</span> <span class="op">{</span> c <span class="op">+=</span> rows<span class="op">[</span>y<span class="op">];</span> row_cdf<span class="op">[</span>y <span class="op">+</span> <span class="dv">1</span><span class="op">]</span> <span class="op">=</span> <span class="dt">float</span><span class="op">(</span>c <span class="op">/</span> total<span class="op">);</span> <span class="op">}</span></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> pixel_of<span class="op">(</span>Vec3 d<span class="op">,</span> <span class="dt">int</span> <span class="op">&amp;</span>x<span class="op">,</span> <span class="dt">int</span> <span class="op">&amp;</span>y<span class="op">)</span> <span class="at">const</span> <span class="op">{</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>        Vec2 uv <span class="op">=</span> dir_to_uv<span class="op">(</span>d<span class="op">);</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>img<span class="op">.</span>w <span class="op">-</span> <span class="dv">1</span><span class="op">,</span> <span class="op">(</span><span class="dt">int</span><span class="op">)(</span>uv<span class="op">.</span>x <span class="op">*</span> img<span class="op">.</span>w<span class="op">));</span> y <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>img<span class="op">.</span>h <span class="op">-</span> <span class="dv">1</span><span class="op">,</span> <span class="op">(</span><span class="dt">int</span><span class="op">)(</span>uv<span class="op">.</span>y <span class="op">*</span> img<span class="op">.</span>h<span class="op">));</span></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>    Vec3 radiance<span class="op">(</span>Vec3 d<span class="op">)</span> <span class="at">const</span> <span class="op">{</span> <span class="dt">int</span> x<span class="op">,</span> y<span class="op">;</span> pixel_of<span class="op">(</span>d<span class="op">,</span> x<span class="op">,</span> y<span class="op">);</span> <span class="cf">return</span> img<span class="op">.</span>at<span class="op">(</span>x<span class="op">,</span> y<span class="op">);</span> <span class="op">}</span></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Density per unit solid angle: (chance of the pixel) / (its solid angle).</span></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> pdf<span class="op">(</span>Vec3 d<span class="op">)</span> <span class="at">const</span> <span class="op">{</span></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> x<span class="op">,</span> y<span class="op">;</span> pixel_of<span class="op">(</span>d<span class="op">,</span> x<span class="op">,</span> y<span class="op">);</span></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> sin_th <span class="op">=</span> <span class="bu">std::</span>sqrt<span class="op">(</span><span class="bu">std::</span>max<span class="op">(</span><span class="fl">1e-12</span><span class="bu">f</span><span class="op">,</span> <span class="dv">1</span> <span class="op">-</span> d<span class="op">.</span>y <span class="op">*</span> d<span class="op">.</span>y<span class="op">));</span></span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="dt">float</span><span class="op">(</span>weight<span class="op">(</span>x<span class="op">,</span> y<span class="op">)</span> <span class="op">/</span> total<span class="op">)</span> <span class="op">*</span> img<span class="op">.</span>w <span class="op">*</span> img<span class="op">.</span>h <span class="op">/</span> <span class="op">(</span><span class="dv">2</span> <span class="op">*</span> PI <span class="op">*</span> PI <span class="op">*</span> sin_th<span class="op">);</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Find the row, then the column, whose slice of the cumulative sum holds u.</span></span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>    Vec3 sample<span class="op">(</span>Vec2 u<span class="op">)</span> <span class="at">const</span> <span class="op">{</span></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>        <span class="kw">auto</span> find <span class="op">=</span> <span class="op">[](</span><span class="at">const</span> <span class="dt">float</span> <span class="op">*</span>cdf<span class="op">,</span> <span class="dt">int</span> n<span class="op">,</span> <span class="dt">float</span> u<span class="op">,</span> <span class="dt">float</span> <span class="op">&amp;</span>frac<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a>            <span class="dt">int</span> i <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>n <span class="op">-</span> <span class="dv">1</span><span class="op">,</span> <span class="bu">std::</span>max<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dt">int</span><span class="op">(</span><span class="bu">std::</span>upper_bound<span class="op">(</span>cdf<span class="op">,</span> cdf <span class="op">+</span> n <span class="op">+</span> <span class="dv">1</span><span class="op">,</span> u<span class="op">)</span> <span class="op">-</span> cdf<span class="op">)</span> <span class="op">-</span> <span class="dv">1</span><span class="op">));</span></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>            frac <span class="op">=</span> clampf<span class="op">((</span>u <span class="op">-</span> cdf<span class="op">[</span>i<span class="op">])</span> <span class="op">/</span> <span class="bu">std::</span>max<span class="op">(</span><span class="fl">1e-12</span><span class="bu">f</span><span class="op">,</span> cdf<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">]</span> <span class="op">-</span> cdf<span class="op">[</span>i<span class="op">]),</span> <span class="dv">0</span><span class="op">,</span> <span class="fl">0.9999</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> i<span class="op">;</span></span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>        <span class="op">};</span></span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> fy<span class="op">,</span> fx<span class="op">;</span></span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> y <span class="op">=</span> find<span class="op">(</span>row_cdf<span class="op">.</span>data<span class="op">(),</span> img<span class="op">.</span>h<span class="op">,</span> u<span class="op">.</span>x<span class="op">,</span> fy<span class="op">);</span></span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> x <span class="op">=</span> find<span class="op">(&amp;</span>col_cdf<span class="op">[(</span><span class="dt">size_t</span><span class="op">)</span>y <span class="op">*</span> <span class="op">(</span>img<span class="op">.</span>w <span class="op">+</span> <span class="dv">1</span><span class="op">)],</span> img<span class="op">.</span>w<span class="op">,</span> u<span class="op">.</span>y<span class="op">,</span> fx<span class="op">);</span></span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> uv_to_dir<span class="op">({(</span>x <span class="op">+</span> fx<span class="op">)</span> <span class="op">/</span> img<span class="op">.</span>w<span class="op">,</span> <span class="op">(</span>y <span class="op">+</span> fy<span class="op">)</span> <span class="op">/</span> img<span class="op">.</span>h<span class="op">});</span></span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a><span class="kw">private</span><span class="op">:</span></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> <span class="va">floor_</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span></code></pre></div>
+<p>Two details. Rows near the poles are squeezed together on the sphere, so each pixel’s brightness is multiplied by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow><annotation encoding="application/x-tex">\sin\theta</annotation></semantics></math>. And a small constant is added everywhere, so that no direction has density zero: a direction that <em>can</em> carry light but is <em>never</em> chosen means bias.</p>
+<p>The environment is now one more lamp in <code>sample_light</code>. Multiple importance sampling covers it without any extra work.</p>
+<figure>
+<img src="img/12_strategies.webp" width="800" height="200" loading="lazy" alt="32 samples per pixel. Left: following the material, which hardly ever finds the sun, and so misses most of the light. Middle: aiming, which handles the sun but makes reflections noisy. Right: both.">
+<figcaption>
+<p>32 samples per pixel. Left: following the material, which hardly ever finds the sun, and so misses most of the light. Middle: aiming, which handles the sun but makes reflections noisy. Right: both.</p>
+</figcaption>
+</figure>
+<p>Look at the left image again. It isn’t merely noisy, it seems to show a different scene: an overcast evening. Its average is right in theory, but the missing sunlight is concentrated in a few white dots. If a scene gets brighter the longer you render it, this is what is going on.</p>
+<h2 id="fireflies">Fireflies</h2>
+<p>Even with MIS, a few pixels stay stubbornly bright. They come from paths like floor → mirror ball → sun. Aiming can’t find those, for the mirror allows only one exact direction, and following finds them once in a blue moon with a huge value. They are caustics, as in chapter 7, but with the harshest lamp there is.</p>
+<p>The honest cures are more samples, a larger sun, or a better algorithm. The practical cure is to <strong>clamp</strong>: limit what a single indirect path may add. That removes some real light, so it is bias, accepted with open eyes. The two larger images above use it. The comparison of strategies doesn’t, and neither should any test.</p>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Download a few <code>.hdr</code> files and run <code>./build/12_environment sky.hdr</code>. Compare an overcast sky, a forest and a city at night.</li>
+<li>Rotate the map to move the sun behind the objects. Light from behind is the photographer’s favourite trick. Why does it look so good?</li>
+<li>Make the sun its real size (0.0047 radians). You will need a map with more pixels, or a separate lamp for the sun.</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt: <a href="https://www.pbr-book.org/4ed/Light_Sources/Infinite_Area_Lights">Infinite area lights</a>.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="11_textures.html"><small>Previous</small>Textures</a><a rel="next" href="13_camera.html"><small>Next</small>The camera as a camera</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

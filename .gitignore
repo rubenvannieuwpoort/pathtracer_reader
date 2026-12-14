@@ -1,0 +1,23 @@
+# Compiled programs and full-size renders: remake with `make all`.
+# The reader keeps its own compressed copies in reader/img and reader/data, which are tracked.
+/code/build/
+/code/out/
+
+# Made by `make pdf`. Large, and different on every build.
+/reader/light-simulated.pdf
+/reader/print.html
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Local Claude Code settings
+.claude/settings.local.json

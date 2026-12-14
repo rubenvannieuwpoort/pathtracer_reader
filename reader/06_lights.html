@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aiming at the light · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html" aria-current="page"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html" aria-current="page"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 6</p>
+<h1 id="aiming-at-the-light">Aiming at the light</h1>
+<p>Our path tracer waits for paths to stumble into the lamp. But we <em>know</em> where the lamp is. So at every bounce, let us also look straight at it.</p>
+<h2 id="splitting-the-light-in-two">Splitting the light in two</h2>
+<p>Divide the light arriving at a point into two parts: light that comes <strong>directly</strong> from a lamp, and light that comes from anything else. For the first part, choose a point on the lamp and check that nothing is in the way. For the second, continue the path as before.</p>
+<p>One rule is essential: <strong>count nothing twice</strong>. If we now add the lamp’s light on purpose at every bounce, then we must ignore it when a path runs into the lamp by chance. The one exception is the very first ray from the camera, because nobody has aimed for the lamp yet.</p>
+<p class="file">
+chapters/06_lights.cpp
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>Vec3 path_nee<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> Ray ray<span class="op">,</span> Sampler <span class="op">&amp;</span>s<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    Vec3 L<span class="op">,</span> beta<span class="op">(</span><span class="dv">1</span><span class="op">);</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> depth <span class="op">=</span> <span class="dv">0</span><span class="op">;;</span> depth<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        Hit h<span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(!</span>sc<span class="op">.</span>hit<span class="op">(</span>ray<span class="op">,</span> h<span class="op">))</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        <span class="at">const</span> Material <span class="op">&amp;</span>m <span class="op">=</span> sc<span class="op">.</span>mats<span class="op">[</span>h<span class="op">.</span>mat<span class="op">];</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> front <span class="op">=</span> dot<span class="op">(</span>ray<span class="op">.</span>d<span class="op">,</span> h<span class="op">.</span>n<span class="op">)</span> <span class="op">&lt;</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>depth <span class="op">==</span> <span class="dv">0</span> <span class="op">&amp;&amp;</span> front<span class="op">)</span> L <span class="op">+=</span> m<span class="op">.</span><span class="ex">emit</span><span class="op">;</span>    <span class="co">// only when the camera looks straight at a light</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        Vec3 n <span class="op">=</span> front <span class="op">?</span> h<span class="op">.</span>n <span class="op">:</span> <span class="op">-</span>h<span class="op">.</span>n<span class="op">;</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        LightSample ls<span class="op">;</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>sample_light<span class="op">(</span>sc<span class="op">,</span> h<span class="op">.</span>p<span class="op">,</span> s<span class="op">,</span> ls<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> cos_surface <span class="op">=</span> dot<span class="op">(</span>ls<span class="op">.</span>wi<span class="op">,</span> n<span class="op">);</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>cos_surface <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">&amp;&amp;</span> light_visible<span class="op">(</span>sc<span class="op">,</span> offset_point<span class="op">(</span>h<span class="op">,</span> ls<span class="op">.</span>wi<span class="op">),</span> h<span class="op">.</span>p<span class="op">,</span> ls<span class="op">))</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>                L <span class="op">+=</span> beta <span class="op">*</span> <span class="op">(</span>m<span class="op">.</span>color <span class="op">/</span> PI<span class="op">)</span> <span class="op">*</span> ls<span class="op">.</span>radiance <span class="op">*</span> cos_surface <span class="op">/</span> ls<span class="op">.</span>pdf<span class="op">;</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        beta <span class="op">*=</span> m<span class="op">.</span>color<span class="op">;</span>                         <span class="co">// carry on exactly as before</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>depth <span class="op">&gt;=</span> <span class="dv">3</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> q <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>max_component<span class="op">(</span>beta<span class="op">),</span> <span class="fl">0.95</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>s<span class="op">.</span>next1<span class="op">()</span> <span class="op">&gt;=</span> q<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>            beta <span class="op">*=</span> <span class="dv">1</span> <span class="op">/</span> q<span class="op">;</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>        Vec3 d <span class="op">=</span> Frame<span class="op">(</span>n<span class="op">).</span>to_world<span class="op">(</span>sample_cosine_hemisphere<span class="op">(</span>s<span class="op">.</span>next2<span class="op">()));</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>        ray <span class="op">=</span> <span class="op">{</span>offset_point<span class="op">(</span>h<span class="op">,</span> d<span class="op">),</span> d<span class="op">};</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> L<span class="op">;</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>This is called <em>next event estimation</em>. It is the single largest improvement in this reader:</p>
+<figure>
+<div class="compare" style="--at:50%;max-width:398px">
+<img src="img/06_blind.webp" width="398" height="398" alt="waiting for luck"><img class="top" src="img/06_aimed.webp" width="398" height="398" alt="aiming"><span class="l">waiting for luck</span><span class="r">aiming</span><i></i><input type="range" min="0" max="100" value="50" aria-label="Slide between: waiting for luck, and aiming">
+</div>
+<figcaption>
+<p>16 paths for each pixel, both ways. Aiming has 69 times less squared error, so waiting for luck would need 69 times as many paths to match it. Both have the same average.</p>
+</figcaption>
+</figure>
+<h2 id="densities-over-area-and-over-angle">Densities over area and over angle</h2>
+<p>We pick a point uniformly on the lamp, so the density is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>A</mi></mrow><annotation encoding="application/x-tex">1/A</annotation></semantics></math> <em>per unit of area</em>. But the rendering equation integrates over <em>directions</em>. Densities have units, and we need to convert.</p>
+<figure class="diagram">
+<svg viewBox="0 0 700 245" role="img" aria-label="Sampling a point on a light and the angles involved">
+<line class="ink" x1="40.0" y1="210.0" x2="330.0" y2="210.0"/><polygon class="area" points="170.0,210.0 430.0,40.0 560.0,95.0"/><line class="ink c2" x1="430.0" y1="40.0" x2="560.0" y2="95.0"/><line class="ink c1" x1="170.0" y1="210.0" x2="482.5" y2="73.4"/><polygon class="f1" points="488.0,71.0 479.0,71.3 481.7,77.4"/><line class="thin dash" x1="170.0" y1="210.0" x2="170.0" y2="90.0"/><line class="thin" x1="495.0" y1="67.5" x2="475.3" y2="115.5"/><polygon class="fi" points="473.0,121.0 479.3,114.5 473.1,112.0"/><circle class="fi" cx="170" cy="210" r="4"/><text class="" x="140" y="232" text-anchor="start">surface point</text><text class="" x="570" y="90" text-anchor="start">light, area A</text><text class="soft" x="178" y="100" text-anchor="start">n</text><text class="soft" x="440" y="138" text-anchor="middle">light’s normal</text><text class="" x="300" y="130" text-anchor="end">d</text><text class="" x="186" y="168" text-anchor="start">θ</text><path class="thin" d="M170 175 A35 35 0 0 1 201 195"/><text class="" x="476" y="103" text-anchor="end">θₗ</text>
+</svg>
+<figcaption>
+<p>A lamp covers a smaller solid angle when it is far away or turned away from us.</p>
+</figcaption>
+</figure>
+<p>How much solid angle does a small piece of lamp cover, as seen from the surface? It shrinks with the square of the distance <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>, and with the cosine of the angle <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>θ</mi><mi>ℓ</mi></msub><annotation encoding="application/x-tex">\theta_\ell</annotation></semantics></math> at which the lamp faces us. Less solid angle for the same area means a higher density per solid angle:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>ω</mi></msub><mo>=</mo><mfrac><mn>1</mn><mi>A</mi></mfrac><mo>⋅</mo><mfrac><msup><mi>d</mi><mn>2</mn></msup><mrow><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><msub><mi>θ</mi><mi>ℓ</mi></msub></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">p_\omega = \frac{1}{A}\cdot\frac{d^2}{\cos\theta_\ell}.</annotation></semantics></math></p>
+<p class="file">
+pt/lights.h
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">bool</span> sample_quad<span class="op">(</span><span class="at">const</span> Quad <span class="op">&amp;</span>q<span class="op">,</span> Vec3 <span class="ex">emit</span><span class="op">,</span> Vec3 p<span class="op">,</span> Vec2 u<span class="op">,</span> LightSample <span class="op">&amp;</span>ls<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    Vec3 to <span class="op">=</span> q<span class="op">.</span>o <span class="op">+</span> u<span class="op">.</span>x <span class="op">*</span> q<span class="op">.</span>u <span class="op">+</span> u<span class="op">.</span>y <span class="op">*</span> q<span class="op">.</span>v <span class="op">-</span> p<span class="op">;</span>   <span class="co">// toward a uniform point on the quad</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    Vec3 c <span class="op">=</span> cross<span class="op">(</span>q<span class="op">.</span>u<span class="op">,</span> q<span class="op">.</span>v<span class="op">);</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> area <span class="op">=</span> length<span class="op">(</span>c<span class="op">),</span> d2 <span class="op">=</span> dot<span class="op">(</span>to<span class="op">,</span> to<span class="op">);</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    ls<span class="op">.</span>dist <span class="op">=</span> <span class="bu">std::</span>sqrt<span class="op">(</span>d2<span class="op">);</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    ls<span class="op">.</span>wi <span class="op">=</span> to <span class="op">/</span> ls<span class="op">.</span>dist<span class="op">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> cos_light <span class="op">=</span> <span class="op">-</span>dot<span class="op">(</span>ls<span class="op">.</span>wi<span class="op">,</span> c<span class="op">)</span> <span class="op">/</span> area<span class="op">;</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>cos_light <span class="op">&lt;=</span> <span class="fl">1e-6</span><span class="bu">f</span><span class="op">)</span> <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span>        <span class="co">// we are behind the light</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    ls<span class="op">.</span>radiance <span class="op">=</span> <span class="ex">emit</span><span class="op">;</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    ls<span class="op">.</span>pdf <span class="op">=</span> d2 <span class="op">/</span> <span class="op">(</span>cos_light <span class="op">*</span> area<span class="op">);</span>            <span class="co">// 1 / area, converted to solid angle</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The familiar rule that light falls off with the square of the distance comes out of this formula. We never put it in.</p>
+<blockquote>
+<p>When two estimators disagree, suspect this conversion first. Every density in the renderer is per unit <em>solid angle</em>, and the comments say so.</p>
+</blockquote>
+<p>The check that nothing is in the way has a trap of its own, which caught me. <a href="B_bugs.html">Appendix B</a> has the story.</p>
+<p class="file">
+pt/lights.h
+</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">bool</span> light_visible<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> Vec3 from<span class="op">,</span> Vec3 p<span class="op">,</span> <span class="at">const</span> LightSample <span class="op">&amp;</span>ls<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>ls<span class="op">.</span>dist <span class="op">&gt;=</span> INF<span class="op">)</span> <span class="cf">return</span> <span class="op">!</span>sc<span class="op">.</span>blocked<span class="op">({</span>from<span class="op">,</span> ls<span class="op">.</span>wi<span class="op">},</span> INF<span class="op">);</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    Vec3 d <span class="op">=</span> p <span class="op">+</span> ls<span class="op">.</span>wi <span class="op">*</span> ls<span class="op">.</span>dist <span class="op">-</span> from<span class="op">;</span>         <span class="co">// measure again: `from` is not quite p</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> len <span class="op">=</span> length<span class="op">(</span>d<span class="op">);</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">!</span>sc<span class="op">.</span>blocked<span class="op">({</span>from<span class="op">,</span> d <span class="op">/</span> len<span class="op">},</span> len <span class="op">*</span> <span class="fl">0.999</span><span class="bu">f</span><span class="op">);</span>   <span class="co">// stop just short of the light itself</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h2 id="spherical-lamps">Spherical lamps</h2>
+<p>Picking a uniform point on a sphere wastes half of the samples on its far side. Hume’s renderer does something better, from pbrt. Seen from any point outside it, a sphere fills a round <em>cone</em> of directions. Sample that cone uniformly, and every sample faces the lamp.</p>
+<p class="file">
+pt/lights.h
+</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">// From p, a sphere fills a cone. Sample directions inside it uniformly.</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">float</span> cone_one_minus_cos<span class="op">(</span><span class="at">const</span> Sphere <span class="op">&amp;</span>s<span class="op">,</span> Vec3 p<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> sin2 <span class="op">=</span> s<span class="op">.</span>r <span class="op">*</span> s<span class="op">.</span>r <span class="op">/</span> dot<span class="op">(</span>s<span class="op">.</span>c <span class="op">-</span> p<span class="op">,</span> s<span class="op">.</span>c <span class="op">-</span> p<span class="op">);</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sin2 <span class="op">&gt;=</span> <span class="dv">1</span> <span class="op">?</span> <span class="op">-</span><span class="dv">1</span> <span class="op">:</span> sin2 <span class="op">/</span> <span class="op">(</span><span class="dv">1</span> <span class="op">+</span> <span class="bu">std::</span>sqrt<span class="op">(</span><span class="dv">1</span> <span class="op">-</span> sin2<span class="op">));</span>      <span class="co">// 1 - cos, without cancellation</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">bool</span> sample_sphere_light<span class="op">(</span><span class="at">const</span> Sphere <span class="op">&amp;</span>s<span class="op">,</span> Vec3 <span class="ex">emit</span><span class="op">,</span> Vec3 p<span class="op">,</span> Vec2 u<span class="op">,</span> LightSample <span class="op">&amp;</span>ls<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> k <span class="op">=</span> cone_one_minus_cos<span class="op">(</span>s<span class="op">,</span> p<span class="op">);</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>k <span class="op">&lt;</span> <span class="dv">0</span><span class="op">)</span> <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span>                     <span class="co">// we are inside the light</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> one_minus_cos <span class="op">=</span> u<span class="op">.</span>x <span class="op">*</span> k<span class="op">,</span> phi <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> PI <span class="op">*</span> u<span class="op">.</span>y<span class="op">;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> sin_th <span class="op">=</span> <span class="bu">std::</span>sqrt<span class="op">(</span><span class="bu">std::</span>max<span class="op">(</span><span class="fl">0.0</span><span class="bu">f</span><span class="op">,</span> one_minus_cos <span class="op">*</span> <span class="op">(</span><span class="dv">2</span> <span class="op">-</span> one_minus_cos<span class="op">)));</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    Frame f<span class="op">(</span>normalize<span class="op">(</span>s<span class="op">.</span>c <span class="op">-</span> p<span class="op">));</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    ls<span class="op">.</span>wi <span class="op">=</span> f<span class="op">.</span>to_world<span class="op">({</span>sin_th <span class="op">*</span> <span class="bu">std::</span>cos<span class="op">(</span>phi<span class="op">),</span> sin_th <span class="op">*</span> <span class="bu">std::</span>sin<span class="op">(</span>phi<span class="op">),</span> <span class="dv">1</span> <span class="op">-</span> one_minus_cos<span class="op">});</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    Hit h<span class="op">;</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>hit_sphere<span class="op">(</span>s<span class="op">,</span> <span class="op">{</span>p<span class="op">,</span> ls<span class="op">.</span>wi<span class="op">},</span> h<span class="op">))</span> <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span>   <span class="co">// a rounding miss at the very edge</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    ls<span class="op">.</span>dist <span class="op">=</span> h<span class="op">.</span>t<span class="op">;</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    ls<span class="op">.</span>radiance <span class="op">=</span> <span class="ex">emit</span><span class="op">;</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    ls<span class="op">.</span>pdf <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> <span class="op">(</span><span class="dv">2</span> <span class="op">*</span> PI <span class="op">*</span> k<span class="op">);</span>                   <span class="co">// 1 / solid angle of the cone</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The odd-looking <code>cone_one_minus_cos</code> computes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow><annotation encoding="application/x-tex">1-\cos\theta</annotation></semantics></math> without subtracting two nearly equal numbers. For a small or distant lamp the plain version would lose most of its digits.</p>
+<figure>
+<img src="img/06_sizes.webp" width="800" height="264" loading="lazy" alt="Three lamps that give off the same amount of light. A small lamp gives hard shadows and a large one gives soft shadows.">
+<figcaption>
+<p>Three lamps that give off the same amount of light. A small lamp gives hard shadows and a large one gives soft shadows.</p>
+</figcaption>
+</figure>
+<p>Photographers know this well. A bare bulb is harsh, and a big diffuser is flattering. If you want your renders to look good, start with large light sources.</p>
+<h2 id="many-lamps">Many lamps</h2>
+<p>With several lamps, pick one at random and divide by the chance of having picked it. That is the same estimator again, now over a list in place of an integral. The interface we use from here on hides the details:</p>
+<p class="file">
+pt/lights.h
+</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> LightSample <span class="op">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    Vec3 wi<span class="op">;</span>                                     <span class="co">// direction from the surface to the light</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> dist<span class="op">;</span>                                  <span class="co">// how far away the chosen point is</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    Vec3 radiance<span class="op">;</span>                               <span class="co">// what it sends back along wi</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> pdf<span class="op">;</span>                                   <span class="co">// density of wi, per unit solid angle</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co">// Pick a light, then a direction toward it.</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> sample_light<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> Vec3 p<span class="op">,</span> Sampler <span class="op">&amp;</span>s<span class="op">,</span> LightSample <span class="op">&amp;</span>ls<span class="op">);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">// The density with which sample_light() would have produced direction wi,</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">// given that a ray that way ended at `h` (or escaped, if h is null).</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> light_pdf<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> Vec3 p<span class="op">,</span> Vec3 wi<span class="op">,</span> <span class="at">const</span> Hit <span class="op">*</span>h<span class="op">);</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co">// Is the way clear? `from` is p after stepping off the surface.</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> light_visible<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> Vec3 from<span class="op">,</span> Vec3 p<span class="op">,</span> <span class="at">const</span> LightSample <span class="op">&amp;</span>ls<span class="op">);</span></span></code></pre></div>
+<p><code>light_pdf</code> answers the reverse question: if some other method had produced this direction, how likely would <em>we</em> have been to choose it? Nothing needs it yet. Chapter 9 will.</p>
+<p>With hundreds of lamps it pays to choose more cleverly, in favour of bright and nearby ones.</p>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Shrink the lamp to almost nothing while keeping its power the same. How does the noise behave now, compared with the first exercise of chapter 4?</li>
+<li>Choose lamps in proportion to their power. Which line of <code>light_pdf</code> has to change along with <code>sample_light</code>?</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt: <a href="https://www.pbr-book.org/4ed/Light_Sources/Light_Sampling">Light sampling</a>, <a href="https://www.pbr-book.org/4ed/Light_Transport_I_Surface_Reflection/The_Light_Transport_Equation">The light transport equation</a>.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="05_is_it_right.html"><small>Previous</small>Is it right?</a><a rel="next" href="07_glass.html"><small>Next</small>Mirrors and glass</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html" aria-current="page"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html" aria-current="page"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 3</p>
+<h1 id="light">Light</h1>
+<p>Now we can return to the question from chapter 1: how much light leaves a surface toward the eye, when light arrives from everywhere? We need a precise word for “how much light”, and then one equation.</p>
+<h2 id="radiance">Radiance</h2>
+<p>The quantity a ray carries is <strong>radiance</strong>, written <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>: the light flowing through a point, in a direction. It is what a camera pixel measures, and roughly what your eye calls brightness. It has one property that makes ray tracing possible. <em>In empty space, radiance does not change along a ray.</em> A white wall looks equally bright from one metre and from ten. It covers less of your view, but each part of it that you still see is as bright as before.</p>
+<p>So to know what arrives at a point from some direction, we trace a ray that way and ask what <em>leaves</em> the first thing it hits.</p>
+<h2 id="adding-up-directions">Adding up directions</h2>
+<p>Directions form a sphere around a point. Just as we measure a flat region by its area, we measure a set of directions by the area it covers on a sphere of radius 1. That is its <strong>solid angle</strong>. All directions together make <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mi>π</mi></mrow><annotation encoding="application/x-tex">4\pi</annotation></semantics></math>, and the half above a surface makes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>π</mi></mrow><annotation encoding="application/x-tex">2\pi</annotation></semantics></math>. A tiny patch of directions is written <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>ω</mi></mrow><annotation encoding="application/x-tex">d\omega</annotation></semantics></math>.</p>
+<figure class="diagram">
+<svg viewBox="0 0 700 225" role="img" aria-label="Solid angle above a point, and a beam spreading over a tilted surface">
+<line class="ink" x1="20.0" y1="190.0" x2="280.0" y2="190.0"/><line class="thin dash" x1="150.0" y1="190.0" x2="150.0" y2="40.0"/><text class="soft" x="156" y="50" text-anchor="start">n</text><path class="thin" d="M60 190 A90 90 0 0 1 240 190"/><polygon class="area" points="150.0,190.0 206.0,119.0 222.0,136.0"/><path class="ink c1" d="M206 119 A90 90 0 0 1 222 136"/><line class="ink c1" x1="262.0" y1="76.0" x2="160.2" y2="178.7"/><polygon class="f1" points="156.0,183.0 164.3,179.4 159.5,174.7"/><circle class="fi" cx="150" cy="190" r="4"/><text class="" x="228" y="120" text-anchor="start">dω</text><text class="" x="172" y="150" text-anchor="start">θ</text><path class="thin" d="M150 158 A32 32 0 0 1 173 167"/><line class="ink" x1="320.0" y1="190.0" x2="480.0" y2="190.0"/><line class="thin" x1="380.0" y1="55.0" x2="380.0" y2="190.0"/><line class="thin" x1="420.0" y1="55.0" x2="420.0" y2="190.0"/><line x1="380.0" x2="420.0" y1="190" y2="190" class="c1" stroke-width="5"/><text class="soft" x="400" y="212" text-anchor="middle">head-on: full strength</text><line class="ink" x1="500.0" y1="190.0" x2="660.0" y2="190.0"/><line class="thin" x1="655.7" y1="112.6" x2="545.1" y2="190.0"/><line class="thin" x1="725.5" y1="112.6" x2="614.9" y2="190.0"/><line x1="545.1" x2="614.9" y1="190" y2="190" class="c1" stroke-width="5"/><text class="soft" x="580" y="212" text-anchor="middle">tilted: spread by 1/cos θ</text>
+</svg>
+<figcaption>
+<p>Left: light arriving through a small cone of directions dω, at an angle θ from the normal. Right: the same beam covers more surface when the surface is tilted, so each part of the surface receives less.</p>
+</figcaption>
+</figure>
+<p>A beam that arrives at a slant spreads out over more surface, so each point receives less, by a factor <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow><annotation encoding="application/x-tex">\cos\theta</annotation></semantics></math>. That is the cosine from chapter 1, and it belongs to the <em>geometry of arrival</em>, whatever the material.</p>
+<h2 id="the-surfaces-answer">The surface’s answer</h2>
+<p>What the surface then does with that light is described by its <strong>BRDF</strong>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>ω</mi><mi>o</mi></msub><mo>,</mo><msub><mi>ω</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(\omega_o, \omega_i)</annotation></semantics></math>: how much of the light arriving from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ω</mi><mi>i</mi></msub><annotation encoding="application/x-tex">\omega_i</annotation></semantics></math> is sent on toward <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ω</mi><mi>o</mi></msub><annotation encoding="application/x-tex">\omega_o</annotation></semantics></math>. (The letters stand for <em>bidirectional reflectance distribution function</em>.) The simplest material, <strong>diffuse</strong> or matte, scatters equally in every direction, like chalk or unglazed clay. Its BRDF is a constant:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo>=</mo><mfrac><mtext mathvariant="normal">albedo</mtext><mi>π</mi></mfrac></mrow><annotation encoding="application/x-tex">f = \frac{\text{albedo}}{\pi}</annotation></semantics></math></p>
+<p>The <em>albedo</em> is the fraction of light that is reflected, separately for red, green and blue. The <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>π</mi><annotation encoding="application/x-tex">\pi</annotation></semantics></math> is there because the cosine integrates to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>π</mi><annotation encoding="application/x-tex">\pi</annotation></semantics></math> over the hemisphere. Without it, a surface of albedo 1 would send out <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>π</mi><annotation encoding="application/x-tex">\pi</annotation></semantics></math> times more light than it received.</p>
+<p>Put together, the light leaving a point is</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mi>o</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>ω</mi><mi>o</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>L</mi><mi>e</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>ω</mi><mi>o</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mo>∫</mo><mtext mathvariant="normal">hemisphere</mtext></msub><mi>f</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>ω</mi><mi>o</mi></msub><mo>,</mo><msub><mi>ω</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><msub><mi>L</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>ω</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><msub><mi>θ</mi><mi>i</mi></msub><mspace width="0.278em"></mspace><mi>d</mi><msub><mi>ω</mi><mi>i</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">L_o(\omega_o) = L_e(\omega_o) + \int_{\text{hemisphere}} f(\omega_o, \omega_i)\; L_i(\omega_i)\; \cos\theta_i \; d\omega_i .</annotation></semantics></math></p>
+<p>This is the <strong>rendering equation</strong> (Kajiya, 1986). In words: what you see is the light the surface emits itself, plus everything that arrives, weighted by what the surface does with it.</p>
+<h2 id="estimating-it">Estimating it</h2>
+<p>That is an integral, so apply chapter 2. Choose a random direction with density <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>, and compute</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>f</mi><mo>⋅</mo><msub><mi>L</mi><mi>i</mi></msub><mo>⋅</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow><mi>p</mi></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{f \cdot L_i \cdot \cos\theta}{p}.</annotation></semantics></math></p>
+<p>Which <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>? The obvious choice is uniform over the hemisphere, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>1</mn><mi>/</mi><mn>2</mn><mi>π</mi></mrow><annotation encoding="application/x-tex">p = 1/2\pi</annotation></semantics></math>. But directions near the horizon are multiplied by a small cosine and contribute little. Better to sample them less, with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mi>/</mi><mi>π</mi></mrow><annotation encoding="application/x-tex">p = \cos\theta/\pi</annotation></semantics></math>. There is a lovely way to do it: pick a uniform point on a disk, and lift it straight up onto the dome above.</p>
+<p class="file">
+pt/sampler.h
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Each function turns a uniform point in the unit square into a point in some</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co">// other domain. The density it produces is in the comment next to it.</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Vec3 sample_sphere<span class="op">(</span>Vec2 u<span class="op">)</span> <span class="op">{</span>              <span class="co">// pdf = 1 / (4 pi)</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> z <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> u<span class="op">.</span>x<span class="op">,</span> r <span class="op">=</span> <span class="bu">std::</span>sqrt<span class="op">(</span><span class="bu">std::</span>max<span class="op">(</span><span class="fl">0.0</span><span class="bu">f</span><span class="op">,</span> <span class="dv">1</span> <span class="op">-</span> z <span class="op">*</span> z<span class="op">)),</span> phi <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> PI <span class="op">*</span> u<span class="op">.</span>y<span class="op">;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">{</span>r <span class="op">*</span> <span class="bu">std::</span>cos<span class="op">(</span>phi<span class="op">),</span> r <span class="op">*</span> <span class="bu">std::</span>sin<span class="op">(</span>phi<span class="op">),</span> z<span class="op">};</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Vec3 sample_hemisphere<span class="op">(</span>Vec2 u<span class="op">)</span> <span class="op">{</span>          <span class="co">// pdf = 1 / (2 pi)</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> z <span class="op">=</span> u<span class="op">.</span>x<span class="op">,</span> r <span class="op">=</span> <span class="bu">std::</span>sqrt<span class="op">(</span><span class="bu">std::</span>max<span class="op">(</span><span class="fl">0.0</span><span class="bu">f</span><span class="op">,</span> <span class="dv">1</span> <span class="op">-</span> z <span class="op">*</span> z<span class="op">)),</span> phi <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> PI <span class="op">*</span> u<span class="op">.</span>y<span class="op">;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">{</span>r <span class="op">*</span> <span class="bu">std::</span>cos<span class="op">(</span>phi<span class="op">),</span> r <span class="op">*</span> <span class="bu">std::</span>sin<span class="op">(</span>phi<span class="op">),</span> z<span class="op">};</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Vec2 sample_disk<span class="op">(</span>Vec2 u<span class="op">)</span> <span class="op">{</span>                <span class="co">// pdf = 1 / pi (per unit area)</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> r <span class="op">=</span> <span class="bu">std::</span>sqrt<span class="op">(</span>u<span class="op">.</span>x<span class="op">),</span> phi <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> PI <span class="op">*</span> u<span class="op">.</span>y<span class="op">;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">{</span>r <span class="op">*</span> <span class="bu">std::</span>cos<span class="op">(</span>phi<span class="op">),</span> r <span class="op">*</span> <span class="bu">std::</span>sin<span class="op">(</span>phi<span class="op">)};</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Vec3 sample_cosine_hemisphere<span class="op">(</span>Vec2 u<span class="op">)</span> <span class="op">{</span>   <span class="co">// pdf = cos(theta) / pi</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    Vec2 d <span class="op">=</span> sample_disk<span class="op">(</span>u<span class="op">);</span>                     <span class="co">// Malley: lift the disk onto the dome</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">{</span>d<span class="op">.</span>x<span class="op">,</span> d<span class="op">.</span>y<span class="op">,</span> <span class="bu">std::</span>sqrt<span class="op">(</span><span class="bu">std::</span>max<span class="op">(</span><span class="fl">0.0</span><span class="bu">f</span><span class="op">,</span> <span class="dv">1</span> <span class="op">-</span> d<span class="op">.</span>x <span class="op">*</span> d<span class="op">.</span>x <span class="op">-</span> d<span class="op">.</span>y <span class="op">*</span> d<span class="op">.</span>y<span class="op">))};</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Those functions place the normal along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>. A <code>Frame</code> converts between that <em>local</em> space and the world:</p>
+<p class="file">
+pt/vec.h
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// A coordinate frame whose z axis is the surface normal. Shading is much</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">// simpler in this &quot;local&quot; space: the cosine with the normal is just w.z.</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Frame <span class="op">{</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    Vec3 t<span class="op">,</span> b<span class="op">,</span> n<span class="op">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">explicit</span> Frame<span class="op">(</span>Vec3 n<span class="op">)</span> <span class="op">:</span> n<span class="op">(</span>n<span class="op">)</span> <span class="op">{</span>              <span class="co">// Duff et al. 2017, branchless basis</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> sign <span class="op">=</span> <span class="bu">std::</span>copysign<span class="op">(</span><span class="fl">1.0</span><span class="bu">f</span><span class="op">,</span> n<span class="op">.</span>z<span class="op">);</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> a <span class="op">=</span> <span class="op">-</span><span class="dv">1</span> <span class="op">/</span> <span class="op">(</span>sign <span class="op">+</span> n<span class="op">.</span>z<span class="op">),</span> c <span class="op">=</span> n<span class="op">.</span>x <span class="op">*</span> n<span class="op">.</span>y <span class="op">*</span> a<span class="op">;</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        t <span class="op">=</span> <span class="op">{</span><span class="dv">1</span> <span class="op">+</span> sign <span class="op">*</span> n<span class="op">.</span>x <span class="op">*</span> n<span class="op">.</span>x <span class="op">*</span> a<span class="op">,</span> sign <span class="op">*</span> c<span class="op">,</span> <span class="op">-</span>sign <span class="op">*</span> n<span class="op">.</span>x<span class="op">};</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        b <span class="op">=</span> <span class="op">{</span>c<span class="op">,</span> sign <span class="op">+</span> n<span class="op">.</span>y <span class="op">*</span> n<span class="op">.</span>y <span class="op">*</span> a<span class="op">,</span> <span class="op">-</span>n<span class="op">.</span>y<span class="op">};</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    Vec3 to_local<span class="op">(</span>Vec3 v<span class="op">)</span> <span class="at">const</span> <span class="op">{</span> <span class="cf">return</span> <span class="op">{</span>dot<span class="op">(</span>v<span class="op">,</span> t<span class="op">),</span> dot<span class="op">(</span>v<span class="op">,</span> b<span class="op">),</span> dot<span class="op">(</span>v<span class="op">,</span> n<span class="op">)};</span> <span class="op">}</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    Vec3 to_world<span class="op">(</span>Vec3 v<span class="op">)</span> <span class="at">const</span> <span class="op">{</span> <span class="cf">return</span> t <span class="op">*</span> v<span class="op">.</span>x <span class="op">+</span> b <span class="op">*</span> v<span class="op">.</span>y <span class="op">+</span> n <span class="op">*</span> v<span class="op">.</span>z<span class="op">;</span> <span class="op">}</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span></code></pre></div>
+<p>Here is the whole thing for a single bounce, lit by the sky:</p>
+<p class="file">
+chapters/03_light.cpp
+</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Outgoing light at the first surface we see: one random direction, one look.</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>Vec3 one_bounce<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> <span class="at">const</span> Ray <span class="op">&amp;</span>ray<span class="op">,</span> Sampler <span class="op">&amp;</span>s<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    Hit h<span class="op">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>sc<span class="op">.</span>hit<span class="op">(</span>ray<span class="op">,</span> h<span class="op">))</span> <span class="cf">return</span> sky<span class="op">(</span>ray<span class="op">.</span>d<span class="op">);</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    Vec3 albedo <span class="op">=</span> sc<span class="op">.</span>mats<span class="op">[</span>h<span class="op">.</span>mat<span class="op">].</span>color<span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    Frame frame<span class="op">(</span>h<span class="op">.</span>n<span class="op">);</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    Vec3 wi  <span class="op">=</span> use_cosine <span class="op">?</span> sample_cosine_hemisphere<span class="op">(</span>s<span class="op">.</span>next2<span class="op">())</span> <span class="op">:</span> sample_hemisphere<span class="op">(</span>s<span class="op">.</span>next2<span class="op">());</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> pdf <span class="op">=</span> use_cosine <span class="op">?</span> wi<span class="op">.</span>z <span class="op">/</span> PI <span class="op">:</span> <span class="dv">1</span> <span class="op">/</span> <span class="op">(</span><span class="dv">2</span> <span class="op">*</span> PI<span class="op">);</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>pdf <span class="op">&lt;=</span> <span class="dv">0</span><span class="op">)</span> <span class="cf">return</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">);</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    Vec3 d <span class="op">=</span> frame<span class="op">.</span>to_world<span class="op">(</span>wi<span class="op">);</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    Ray next <span class="op">=</span> <span class="op">{</span>use_offset <span class="op">?</span> offset_point<span class="op">(</span>h<span class="op">,</span> d<span class="op">)</span> <span class="op">:</span> h<span class="op">.</span>p<span class="op">,</span> d<span class="op">};</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    Hit blocker<span class="op">;</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    Vec3 incoming <span class="op">=</span> sc<span class="op">.</span>hit<span class="op">(</span>next<span class="op">,</span> blocker<span class="op">)</span> <span class="op">?</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">)</span> <span class="op">:</span> sky<span class="op">(</span>d<span class="op">);</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">(</span>albedo <span class="op">/</span> PI<span class="op">)</span> <span class="op">*</span> incoming <span class="op">*</span> wi<span class="op">.</span>z <span class="op">/</span> pdf<span class="op">;</span>         <span class="co">// f * L * cos / p</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<figure>
+<img src="img/03_sky.webp" width="800" height="400" loading="lazy" alt="Matte balls under an open sky, with one bounce. There are soft shadows where the balls touch the ground, and nobody programmed them: fewer directions reach the sky from there.">
+<figcaption>
+<p>Matte balls under an open sky, with one bounce. There are soft shadows where the balls touch the ground, and nobody programmed them: fewer directions reach the sky from there.</p>
+</figcaption>
+</figure>
+<h2 id="importance-sampling-visibly">Importance sampling, visibly</h2>
+<figure>
+<div class="compare" style="--at:50%;max-width:398px">
+<img src="img/03_uniform.webp" width="398" height="300" alt="uniform"><img class="top" src="img/03_cosine.webp" width="398" height="300" alt="cosine"><span class="l">uniform</span><span class="r">cosine</span><i></i><input type="range" min="0" max="100" value="50" aria-label="Slide between: uniform, and cosine">
+</div>
+<figcaption>
+<p>Eight samples per pixel with both densities. Drag to compare. Cosine sampling has about 30% less squared error, and it costs nothing.</p>
+</figcaption>
+</figure>
+<p>With cosine sampling, the estimator also becomes wonderfully simple. The cosine and the <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>π</mi><annotation encoding="application/x-tex">\pi</annotation></semantics></math> cancel, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mi>/</mi><mi>p</mi></mrow><annotation encoding="application/x-tex">f \cos\theta / p</annotation></semantics></math> is just the <em>albedo</em>. Chapter 4 relies on this.</p>
+<h2 id="shadow-acne">Shadow acne</h2>
+<p>The call to <code>offset_point</code> needs explaining. Without it, this happens:</p>
+<figure>
+<img src="img/03_acne.webp" width="800" height="300" loading="lazy" alt="Left: rays that start exactly at the computed hit point. Right: rays that start a tiny step away from the surface.">
+<figcaption>
+<p>Left: rays that start exactly at the computed hit point. Right: rays that start a tiny step away from the surface.</p>
+</figcaption>
+</figure>
+<p>Floating point numbers have limited precision, so a computed hit point lies slightly above or slightly below the real surface. If it is below, the next ray hits the same surface from the inside straight away, and the point believes it is in shadow. The cure is a small step along the normal, toward the side the new ray is going:</p>
+<p class="file">
+pt/shapes.h
+</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">// A computed hit point is never exactly on the surface. Before tracing onward,</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">// step off it, to the side the new ray is going to.</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Vec3 offset_point<span class="op">(</span><span class="at">const</span> Hit <span class="op">&amp;</span>h<span class="op">,</span> Vec3 dir<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> e <span class="op">=</span> h<span class="op">.</span>eps <span class="op">*</span> <span class="bu">std::</span>max<span class="op">(</span><span class="fl">1.0</span><span class="bu">f</span><span class="op">,</span> <span class="bu">std::</span>max<span class="op">(</span><span class="bu">std::</span>fabs<span class="op">(</span>h<span class="op">.</span>p<span class="op">.</span>x<span class="op">),</span> <span class="bu">std::</span>max<span class="op">(</span><span class="bu">std::</span>fabs<span class="op">(</span>h<span class="op">.</span>p<span class="op">.</span>y<span class="op">),</span> <span class="bu">std::</span>fabs<span class="op">(</span>h<span class="op">.</span>p<span class="op">.</span>z<span class="op">))));</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> h<span class="op">.</span>p <span class="op">+</span> h<span class="op">.</span>n <span class="op">*</span> <span class="op">(</span>dot<span class="op">(</span>dir<span class="op">,</span> h<span class="op">.</span>n<span class="op">)</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> e <span class="op">:</span> <span class="op">-</span>e<span class="op">);</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The right step size depends on the size of the numbers. A <code>float</code> has about seven digits, so at coordinate 1000 it can only resolve steps of 0.00006. Our floor is a sphere of radius 1000, and with a fixed step of 0.0001 faint rings remained on it. I only noticed by looking closely. That is why <code>hit_sphere</code> scales the step with the radius. pbrt shows how to compute a safe step rigorously.</p>
+<h2 id="what-is-missing">What is missing</h2>
+<p>Look again at the sky picture. The shadows are soft, but the red ball does not tint the floor beside it. We treated anything a second ray hits as black. In reality it would be lit too, and would pass some of its light on. How much? The same equation again, at the next point. And the next.</p>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Change the sky to black, except for a small bright disc. What happens to the noise? <a href="06_lights.html">Chapter 6</a> deals with it.</li>
+<li>Check by hand that <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∫</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>ω</mi><mo>=</mo><mi>π</mi></mrow><annotation encoding="application/x-tex">\int \cos\theta \, d\omega = \pi</annotation></semantics></math> over the hemisphere. (In polar coordinates <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>ω</mi><mo>=</mo><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>θ</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>ϕ</mi></mrow><annotation encoding="application/x-tex">d\omega = \sin\theta\, d\theta\, d\phi</annotation></semantics></math>.)</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt: <a href="https://www.pbr-book.org/4ed/Radiometry,_Spectra,_and_Color/Radiometry">Radiometry</a>, <a href="https://www.pbr-book.org/4ed/Radiometry,_Spectra,_and_Color/Surface_Reflection">Surface reflection</a>, <a href="https://www.pbr-book.org/4ed/Shapes/Managing_Rounding_Error">Managing rounding error</a>.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="02_monte_carlo.html"><small>Previous</small>Integrals by throwing dice</a><a rel="next" href="04_path_tracer.html"><small>Next</small>The first path tracer</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

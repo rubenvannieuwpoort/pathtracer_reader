@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distance fields · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html" aria-current="page"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html" aria-current="page"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 17</p>
+<h1 id="distance-fields">Distance fields</h1>
+<p>Here is a completely different way to describe shapes, in which a few lines of code can hold endless detail.</p>
+<h2 id="marching">Marching</h2>
+<p>A <strong>signed distance function</strong> takes a point and answers one question: how far is it to the nearest surface? (Negative means inside.) For a sphere that is <code>length(p) - r</code>.</p>
+<p>To find where a ray hits such a shape, ask for the distance, and move ahead by that much. Nothing is closer, so you can’t go through anything. Repeat until the distance is practically zero.</p>
+<figure class="diagram">
+<svg viewBox="0 0 700 355" role="img" aria-label="A ray advancing in steps given by a distance function">
+<line class="ink c1" x1="180.0" y1="190.0" x2="680.0" y2="190.0"/><circle class="solid" cx="330" cy="70" r="62"/><circle class="solid" cx="640" cy="160" r="70"/><circle class="thin" cx="180.0" cy="190" r="130.1"/><circle class="f1" cx="180" cy="190" r="4"/><circle class="thin" cx="310.1" cy="190" r="59.6"/><circle class="f1" cx="310.1" cy="190" r="4"/><circle class="thin" cx="369.7" cy="190" r="64.4"/><circle class="f1" cx="369.7" cy="190" r="4"/><circle class="thin" cx="434.1" cy="190" r="96.9"/><circle class="f1" cx="434.1" cy="190" r="4"/><circle class="thin" cx="531.0" cy="190" r="43.0"/><circle class="f1" cx="531.0" cy="190" r="4"/><circle class="f2" cx="574.1" cy="190" r="5"/><text class="soft" x="30" y="345" text-anchor="start">each circle is empty space, guaranteed by the distance function, so stepping to its edge is safe</text>
+</svg>
+<figcaption>
+<p>Sphere tracing. The steps shrink when the ray passes close to something, and grow again behind it.</p>
+</figcaption>
+</figure>
+<p class="file">
+pt/shapes.h
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Sphere tracing: the distance function promises that nothing is closer than</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co">// dist(p), so a step of that length can never pass through the surface.</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">bool</span> hit_sdf<span class="op">(</span><span class="at">const</span> Sdf <span class="op">&amp;</span>s<span class="op">,</span> <span class="at">const</span> Ray <span class="op">&amp;</span>ray<span class="op">,</span> Hit <span class="op">&amp;</span>h<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    Vec3 oc <span class="op">=</span> s<span class="op">.</span>c <span class="op">-</span> ray<span class="op">.</span>o<span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> b <span class="op">=</span> dot<span class="op">(</span>oc<span class="op">,</span> ray<span class="op">.</span>d<span class="op">);</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    Vec3 l <span class="op">=</span> oc <span class="op">-</span> b <span class="op">*</span> ray<span class="op">.</span>d<span class="op">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> disc <span class="op">=</span> s<span class="op">.</span>r <span class="op">*</span> s<span class="op">.</span>r <span class="op">-</span> dot<span class="op">(</span>l<span class="op">,</span> l<span class="op">);</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>disc <span class="op">&lt;</span> <span class="dv">0</span><span class="op">)</span> <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> q <span class="op">=</span> <span class="bu">std::</span>sqrt<span class="op">(</span>disc<span class="op">),</span> t <span class="op">=</span> <span class="bu">std::</span>max<span class="op">(</span>b <span class="op">-</span> q<span class="op">,</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">),</span> end <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>b <span class="op">+</span> q<span class="op">,</span> h<span class="op">.</span>t<span class="op">);</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">const</span> <span class="dt">float</span> eps <span class="op">=</span> <span class="fl">1e-4</span><span class="bu">f</span> <span class="op">*</span> s<span class="op">.</span>r<span class="op">;</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> <span class="dv">1000</span> <span class="op">&amp;&amp;</span> t <span class="op">&lt;</span> end<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>        Vec3 p <span class="op">=</span> ray<span class="op">.</span>o <span class="op">+</span> t <span class="op">*</span> ray<span class="op">.</span>d<span class="op">;</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> d <span class="op">=</span> <span class="bu">std::</span>fabs<span class="op">(</span>s<span class="op">.</span>dist<span class="op">(</span>p<span class="op">));</span>          <span class="co">// fabs: also works from the inside</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>d <span class="op">&lt;</span> eps<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>            <span class="at">const</span> <span class="dt">float</span> e <span class="op">=</span> eps<span class="op">;</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>            Vec3 g<span class="op">(</span>s<span class="op">.</span>dist<span class="op">(</span>p <span class="op">+</span> Vec3<span class="op">(</span>e<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">))</span> <span class="op">-</span> s<span class="op">.</span>dist<span class="op">(</span>p <span class="op">-</span> Vec3<span class="op">(</span>e<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">)),</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>                   s<span class="op">.</span>dist<span class="op">(</span>p <span class="op">+</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> e<span class="op">,</span> <span class="dv">0</span><span class="op">))</span> <span class="op">-</span> s<span class="op">.</span>dist<span class="op">(</span>p <span class="op">-</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> e<span class="op">,</span> <span class="dv">0</span><span class="op">)),</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>                   s<span class="op">.</span>dist<span class="op">(</span>p <span class="op">+</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> e<span class="op">))</span> <span class="op">-</span> s<span class="op">.</span>dist<span class="op">(</span>p <span class="op">-</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> e<span class="op">)));</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> len <span class="op">=</span> length<span class="op">(</span>g<span class="op">);</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(!(</span>len <span class="op">&gt;</span> <span class="dv">0</span><span class="op">))</span> <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>            h<span class="op">.</span>t <span class="op">=</span> t<span class="op">;</span> h<span class="op">.</span>p <span class="op">=</span> p<span class="op">;</span> h<span class="op">.</span>n <span class="op">=</span> h<span class="op">.</span>ns <span class="op">=</span> g <span class="op">/</span> len<span class="op">;</span> h<span class="op">.</span>uv <span class="op">=</span> <span class="op">{};</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>            h<span class="op">.</span>mat <span class="op">=</span> s<span class="op">.</span>mat<span class="op">;</span> h<span class="op">.</span>light <span class="op">=</span> <span class="op">-</span><span class="dv">1</span><span class="op">;</span> h<span class="op">.</span>eps <span class="op">=</span> <span class="dv">3</span> <span class="op">*</span> eps<span class="op">;</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>        t <span class="op">+=</span> d<span class="op">;</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The normal comes from measuring the distance a little to each side: it points where the distance grows fastest.</p>
+<h2 id="building-with-functions">Building with functions</h2>
+<p>With distances, combining shapes is easy. The <strong>union</strong> of two shapes is the smaller of the distances, their <strong>intersection</strong> is the larger, and to <strong>subtract</strong> a shape, flip its sign. If you round off the minimum where two distances are nearly equal, shapes melt together:</p>
+<p class="file">
+chapters/17_fields.cpp
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> sd_sphere<span class="op">(</span>Vec3 p<span class="op">,</span> <span class="dt">float</span> r<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> length<span class="op">(</span>p<span class="op">)</span> <span class="op">-</span> r<span class="op">;</span> <span class="op">}</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> sd_box<span class="op">(</span>Vec3 p<span class="op">,</span> Vec3 b<span class="op">)</span> <span class="op">{</span>                   <span class="co">// Quilez; b is half the size</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    Vec3 q<span class="op">(</span><span class="bu">std::</span>fabs<span class="op">(</span>p<span class="op">.</span>x<span class="op">)</span> <span class="op">-</span> b<span class="op">.</span>x<span class="op">,</span> <span class="bu">std::</span>fabs<span class="op">(</span>p<span class="op">.</span>y<span class="op">)</span> <span class="op">-</span> b<span class="op">.</span>y<span class="op">,</span> <span class="bu">std::</span>fabs<span class="op">(</span>p<span class="op">.</span>z<span class="op">)</span> <span class="op">-</span> b<span class="op">.</span>z<span class="op">);</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> length<span class="op">(</span>vmax<span class="op">(</span>q<span class="op">,</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">)))</span> <span class="op">+</span> <span class="bu">std::</span>min<span class="op">(</span>max_component<span class="op">(</span>q<span class="op">),</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> sd_cylinder<span class="op">(</span><span class="dt">float</span> a<span class="op">,</span> <span class="dt">float</span> b<span class="op">,</span> <span class="dt">float</span> r<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> <span class="bu">std::</span>hypot<span class="op">(</span>a<span class="op">,</span> b<span class="op">)</span> <span class="op">-</span> r<span class="op">;</span> <span class="op">}</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> smooth_min<span class="op">(</span><span class="dt">float</span> a<span class="op">,</span> <span class="dt">float</span> b<span class="op">,</span> <span class="dt">float</span> k<span class="op">)</span> <span class="op">{</span>    <span class="co">// a union with a soft seam</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> h <span class="op">=</span> <span class="bu">std::</span>max<span class="op">(</span>k <span class="op">-</span> <span class="bu">std::</span>fabs<span class="op">(</span>a <span class="op">-</span> b<span class="op">),</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">)</span> <span class="op">/</span> k<span class="op">;</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">std::</span>min<span class="op">(</span>a<span class="op">,</span> b<span class="op">)</span> <span class="op">-</span> h <span class="op">*</span> h <span class="op">*</span> k <span class="op">*</span> <span class="fl">0.25</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="co">// The textbook shape: a rounded cube and a ball, with three holes drilled out.</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> csg<span class="op">(</span>Vec3 p<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> body <span class="op">=</span> <span class="bu">std::</span>max<span class="op">(</span>sd_box<span class="op">(</span>p<span class="op">,</span> Vec3<span class="op">(</span><span class="fl">0.7</span><span class="bu">f</span><span class="op">))</span> <span class="op">-</span> <span class="fl">0.05</span><span class="bu">f</span><span class="op">,</span> sd_sphere<span class="op">(</span>p<span class="op">,</span> <span class="fl">1.0</span><span class="bu">f</span><span class="op">));</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> holes <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>sd_cylinder<span class="op">(</span>p<span class="op">.</span>x<span class="op">,</span> p<span class="op">.</span>y<span class="op">,</span> <span class="fl">0.42</span><span class="bu">f</span><span class="op">),</span> <span class="bu">std::</span>min<span class="op">(</span>sd_cylinder<span class="op">(</span>p<span class="op">.</span>y<span class="op">,</span> p<span class="op">.</span>z<span class="op">,</span> <span class="fl">0.42</span><span class="bu">f</span><span class="op">),</span> sd_cylinder<span class="op">(</span>p<span class="op">.</span>z<span class="op">,</span> p<span class="op">.</span>x<span class="op">,</span> <span class="fl">0.42</span><span class="bu">f</span><span class="op">)));</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">std::</span>max<span class="op">(</span>body<span class="op">,</span> <span class="op">-</span>holes<span class="op">);</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> blob<span class="op">(</span>Vec3 p<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> d <span class="op">=</span> sd_sphere<span class="op">(</span>p <span class="op">-</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="fl">0.25</span><span class="bu">f</span><span class="op">,</span> <span class="dv">0</span><span class="op">),</span> <span class="fl">0.55</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> smooth_min<span class="op">(</span>d<span class="op">,</span> sd_sphere<span class="op">(</span>p <span class="op">-</span> Vec3<span class="op">(</span><span class="fl">0.45</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.25</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.1</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.38</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.35</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> smooth_min<span class="op">(</span>d<span class="op">,</span> sd_sphere<span class="op">(</span>p <span class="op">-</span> Vec3<span class="op">(-</span><span class="fl">0.35</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.42</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.15</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.30</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.35</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> smooth_min<span class="op">(</span>d<span class="op">,</span> sd_sphere<span class="op">(</span>p <span class="op">-</span> Vec3<span class="op">(</span><span class="fl">0.02</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.72</span><span class="bu">f</span><span class="op">,</span> <span class="op">-</span><span class="fl">0.1</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.17</span><span class="bu">f</span><span class="op">),</span> <span class="fl">0.3</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<figure>
+<img src="img/17_csg.webp" width="800" height="400" loading="lazy" alt="Left: a rounded cube intersected with a ball, minus three cylinders. Right: four balls in a smooth union.">
+<figcaption>
+<p>Left: a rounded cube intersected with a ball, minus three cylinders. Right: four balls in a smooth union.</p>
+</figcaption>
+</figure>
+<p>Doing this with triangles is remarkably hard. The price is speed: one ray may need a hundred evaluations, where a BVH finds its triangle in a few dozen cheap steps.</p>
+<p>One warning: the function may report <em>less</em> than the true distance, but never more. <code>max</code> and <code>smooth_min</code> both underestimate, which only costs time. Stretching a shape along one axis overestimates, and leaves holes.</p>
+<h2 id="a-shape-with-no-end">A shape with no end</h2>
+<p>Hume’s final image shows a <strong>Mandelbox</strong> on a pedestal. It comes from a rule like the one behind the Mandelbrot set. Take a point. If it lies outside a box, fold it back in. If it is inside a small sphere, turn it inside out. Scale it up, add the original position, repeat. Points that never escape belong to the shape.</p>
+<p>While doing this, keep track of how much space has been stretched. At the end, divide by it, and the size of the result becomes an estimate of the distance.</p>
+<p class="file">
+chapters/17_fields.cpp
+</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Fold space, scale it, repeat. `dr` tracks how much space has been stretched,</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co">// which turns the final length back into a distance.</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> mandelbox<span class="op">(</span>Vec3 c<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">const</span> <span class="dt">float</span> scale <span class="op">=</span> <span class="fl">2.0</span><span class="bu">f</span><span class="op">,</span> min_r2 <span class="op">=</span> <span class="fl">0.25</span><span class="bu">f</span><span class="op">,</span> fixed_r2 <span class="op">=</span> <span class="fl">1.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    Vec3 z <span class="op">=</span> c<span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> dr <span class="op">=</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> <span class="dv">11</span><span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> k <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> k <span class="op">&lt;</span> <span class="dv">3</span><span class="op">;</span> k<span class="op">++)</span> z<span class="op">[</span>k<span class="op">]</span> <span class="op">=</span> clampf<span class="op">(</span>z<span class="op">[</span>k<span class="op">],</span> <span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">1</span><span class="op">)</span> <span class="op">*</span> <span class="dv">2</span> <span class="op">-</span> z<span class="op">[</span>k<span class="op">];</span>     <span class="co">// box fold</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> r2 <span class="op">=</span> dot<span class="op">(</span>z<span class="op">,</span> z<span class="op">);</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> m <span class="op">=</span> r2 <span class="op">&lt;</span> min_r2 <span class="op">?</span> fixed_r2 <span class="op">/</span> min_r2 <span class="op">:</span> r2 <span class="op">&lt;</span> fixed_r2 <span class="op">?</span> fixed_r2 <span class="op">/</span> r2 <span class="op">:</span> <span class="dv">1</span><span class="op">;</span>   <span class="co">// sphere fold</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> z <span class="op">*</span> <span class="op">(</span>m <span class="op">*</span> scale<span class="op">)</span> <span class="op">+</span> c<span class="op">;</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        dr <span class="op">=</span> dr <span class="op">*</span> m <span class="op">*</span> scale <span class="op">+</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> length<span class="op">(</span>z<span class="op">)</span> <span class="op">/</span> dr<span class="op">;</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="co">// The outside is dull, so cut the box open and look within.</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> carved<span class="op">(</span>Vec3 p<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> cut <span class="op">=</span> sd_box<span class="op">(</span>p <span class="op">-</span> Vec3<span class="op">(</span><span class="fl">3.4</span><span class="bu">f</span><span class="op">,</span> <span class="fl">3.4</span><span class="bu">f</span><span class="op">,</span> <span class="fl">3.4</span><span class="bu">f</span><span class="op">),</span> Vec3<span class="op">(</span><span class="fl">3.1</span><span class="bu">f</span><span class="op">));</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">std::</span>max<span class="op">(</span>mandelbox<span class="op">(</span>p<span class="op">),</span> <span class="op">-</span>cut<span class="op">);</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<figure>
+<img src="img/17_mandelbox.webp" width="800" height="600" loading="lazy" alt="The Mandelbox with one corner cut away, in sunlight. No triangles, and no data: the shape is the function above.">
+<figcaption>
+<p>The Mandelbox with one corner cut away, in sunlight. No triangles, and no data: the shape is the function above.</p>
+</figcaption>
+</figure>
+<p>The path tracer doesn’t know that it is dealing with something strange. Sunlight, blue shadows and light bouncing around in the crevices all come from the loop of chapter 9.</p>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Change <code>scale</code> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>1.5</mn></mrow><annotation encoding="application/x-tex">-1.5</annotation></semantics></math> or 3, and the radius of the spheres. Each value is a different world. The bounding sphere may have to change too.</li>
+<li>Put the camera <em>inside</em>.</li>
+<li>Repeat space: <code>p.x - round(p.x)</code> turns one column into an endless colonnade.</li>
+<li>Build one of Hume’s portals: a rectangle that sends rays on into a different scene.</li>
+</ol>
+<p><strong>Further reading.</strong> Inigo Quilez’s list of <a href="https://iquilezles.org/articles/distfunctions/">distance functions</a>, and his articles on combining them. Mikael Hvidtfeldt Christensen on <a href="http://blog.hvidtfeldts.net/index.php/2011/11/distance-estimated-3d-fractals-vi-the-mandelbox/">the Mandelbox</a>.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="16_denoise.html"><small>Previous</small>Cheating, carefully</a><a rel="next" href="18_final.html"><small>Next</small>The final image</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

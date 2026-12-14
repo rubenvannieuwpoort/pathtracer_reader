@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resources · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html" aria-current="page"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html" aria-current="page"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Appendix D</p>
+<h1 id="resources">Resources</h1>
+<h2 id="read-these-first">Read these first</h2>
+<ul>
+<li><strong><a href="https://www.pbr-book.org">Physically Based Rendering: From Theory to Implementation</a></strong>, 4th edition. Matt Pharr, Wenzel Jakob, Greg Humphreys. The reference: theory and a complete renderer in one book, free online. Don’t read it front to back. Look things up as you need them.</li>
+<li><strong><a href="https://thume.ca/ray-tracer-site">Yūbinkyoku</a></strong>, Tristan Hume. A one-person path tracer, with pictures for each feature. The <a href="https://thume.ca/ray-tracer-site/report.pdf">report</a> is short and candid about what took time. The portals are worth the visit.</li>
+<li><strong><a href="https://raytracing.github.io">Ray Tracing in One Weekend</a></strong>, Peter Shirley and others. Three small books, the gentlest start there is. The third, <a href="https://raytracing.github.io/books/RayTracingTheRestOfYourLife.html"><em>The Rest of Your Life</em></a>, covers the Monte Carlo side.</li>
+<li><strong><a href="https://graphics.stanford.edu/papers/veach_thesis/">Eric Veach’s thesis</a></strong> (1997). The source of multiple importance sampling and much else. Chapters 8 and 9 reward a careful read.</li>
+</ul>
+<h2 id="by-topic">By topic</h2>
+<p><strong>Materials.</strong> <a href="https://arxiv.org/abs/2306.05044">Sampling visible GGX normals with spherical caps</a> (Dupuy and Benyoub, 2023) is the routine used here, and follows <a href="https://jcgt.org/published/0007/04/01/">Heitz 2018</a>. <a href="https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf">Practical multiple scattering compensation</a> (Turquin, 2019) covers lost energy. <a href="https://media.disneyanimation.com/uploads/production/publication_asset/48/asset/s2012_pbs_disney_brdf_notes_v3.pdf">Physically based shading at Disney</a> (Burley, 2012) explains the material model that most tools now resemble.</p>
+<p><strong>Geometry.</strong> <a href="https://jacco.ompf2.com/2022/04/13/how-to-build-a-bvh-part-1-basics/">How to build a BVH</a> (Jacco Bikker) is ten articles, from first principles to the GPU. <a href="https://iquilezles.org/articles/distfunctions/">Distance functions</a> (Inigo Quilez) is the dictionary of shapes for chapter 17. The <a href="http://blog.hvidtfeldts.net/index.php/2011/11/distance-estimated-3d-fractals-vi-the-mandelbox/">Mandelbox estimator</a> is explained by Mikael Hvidtfeldt Christensen. <a href="https://jcgt.org/published/0006/01/01/">Building an orthonormal basis, revisited</a> (Duff et al., 2017) is where <code>Frame</code> comes from.</p>
+<p><strong>Sampling.</strong> <a href="https://jcgt.org/published/0009/04/01/">Practical hash-based Owen scrambling</a> (Burley, 2020) is the method of chapter 14.</p>
+<p><strong>Colour.</strong> The <a href="https://github.com/KhronosGroup/ToneMapping">Khronos PBR Neutral</a> specification; a <a href="https://iolite-engine.com/blog_posts/minimal_agx_implementation">minimal AgX</a> by Benjamin Wrensch, on which ours is based; and <a href="https://github.com/sobotka/filmic-blender">filmic-blender</a> by Troy Sobotka, which Hume used.</p>
+<p><strong>Small renderers to read.</strong> <a href="https://www.kevinbeason.com/smallpt/">smallpt</a>: 99 lines. <a href="https://github.com/mmp/pbrt-v4">pbrt-v4</a>: the one from the book.</p>
+<h2 id="things-to-render">Things to render</h2>
+<ul>
+<li><a href="https://polyhaven.com">Poly Haven</a>: environment maps, textures and models, public domain.</li>
+<li><a href="https://ambientcg.com">ambientCG</a>: surface textures, public domain.</li>
+<li><a href="https://www.pbrt.org/scenes-v4">pbrt’s scenes</a>, and Benedikt Bitterli’s <a href="https://benedikt-bitterli.me/resources/">rendering resources</a>, which include reference images to compare with.</li>
+</ul>
+<h2 id="what-was-used-where">What was used where</h2>
+<p>The plan for this reader was first drafted from memory, then revised against the sources. Monte Carlo moved ahead of light, and multiple importance sampling moved behind rough materials, both after pbrt. Textures, distance fields, the cone method for round lamps, and a fuller treatment of tone mapping came from Hume. <code>PLAN.md</code> in the project folder has both versions. All code was written for this reader, except for the parts credited in the files themselves: the AgX curve, and short routines published in the papers above.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="C_code.html"><small>Previous</small>Code tour and listings</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

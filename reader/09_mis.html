@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two strategies at once · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html" aria-current="page"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html" aria-current="page"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Chapter 9</p>
+<h1 id="two-strategies-at-once">Two strategies at once</h1>
+<p>We have two ways to find light: continue in a direction that suits the <em>material</em>, or aim at a <em>lamp</em>. Which is better depends on the scene, and often on the pixel. This chapter combines them so that we always get the better of the two.</p>
+<h2 id="each-fails-somewhere">Each fails somewhere</h2>
+<p>The classic test, by Eric Veach, has four lamps from tiny to large, reflected in four metal plates from smooth to rough.</p>
+<figure>
+<div class="compare" style="--at:50%;max-width:398px">
+<img src="img/09_bsdf.webp" width="398" height="300" alt="following the material"><img class="top" src="img/09_light.webp" width="398" height="300" alt="aiming at lamps"><span class="l">following the material</span><span class="r">aiming at lamps</span><i></i><input type="range" min="0" max="100" value="50" aria-label="Slide between: following the material, and aiming at lamps">
+</div>
+<figcaption>
+<p>32 samples per pixel with each strategy. The plates run from smooth, at the back, to rough, at the front.</p>
+</figcaption>
+</figure>
+<p><strong>Following the material</strong> works for the large lamp in the smooth plate. The reflection goes in almost one direction, and we pick that direction. For the tiny lamp and the rough plate it fails: we pick from a wide range of directions, and the lamp is hardly ever among them.</p>
+<p><strong>Aiming at the lamps</strong> is the other way round. For the smooth plate and the large lamp, we choose points all over the lamp, but only a tiny part of it lies in the narrow reflection. Most samples give nearly nothing, and a few give a huge value.</p>
+<p>In chapter 2’s terms, the integrand is a product, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo>×</mo><mi>L</mi></mrow><annotation encoding="application/x-tex">f \times L</annotation></semantics></math>. Each strategy follows the shape of one factor and ignores the other.</p>
+<h2 id="weights">Weights</h2>
+<p>Could we average the two images? That keeps half of the noise from whichever is worse. And a sample with a very low density that happens to land on something bright is terribly loud, so averaging doesn’t help much.</p>
+<p>Veach’s answer is <strong>multiple importance sampling</strong> (MIS). Take one sample with each strategy, and give each a weight that depends on <em>how likely both strategies were to choose that direction</em>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>a</mi></msub><mo>=</mo><mfrac><msubsup><mi>p</mi><mi>a</mi><mn>2</mn></msubsup><mrow><msubsup><mi>p</mi><mi>a</mi><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>p</mi><mi>b</mi><mn>2</mn></msubsup></mrow></mfrac></mrow><annotation encoding="application/x-tex">w_a = \frac{p_a^2}{p_a^2 + p_b^2}</annotation></semantics></math></p>
+<p>If I found this direction with density <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>p</mi><mi>a</mi></msub><annotation encoding="application/x-tex">p_a</annotation></semantics></math>, but the other strategy would have found it far more easily, my weight is close to 0, and I leave it to the other one. The weights for any one direction add up to 1, so the total remains unbiased. This is the <em>power heuristic</em>. Without the squares it also works, but slightly less well here.</p>
+<p class="file">
+pt/integrator.h
+</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> <span class="dt">float</span> power_heuristic<span class="op">(</span><span class="dt">float</span> a<span class="op">,</span> <span class="dt">float</span> b<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>a <span class="op">&lt;=</span> <span class="dv">0</span><span class="op">)</span> <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> r <span class="op">=</span> b <span class="op">/</span> a<span class="op">;</span>                             <span class="co">// this form cannot overflow</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">1</span> <span class="op">/</span> <span class="op">(</span><span class="dv">1</span> <span class="op">+</span> r <span class="op">*</span> r<span class="op">);</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<figure>
+<img src="img/09_mis.webp" width="398" height="300" loading="lazy" alt="Both strategies with MIS, again with 32 samples of each. Every combination of plate and lamp is now clean.">
+<figcaption>
+<p>Both strategies with MIS, again with 32 samples of each. Every combination of plate and lamp is now clean.</p>
+</figcaption>
+</figure>
+<table>
+<thead>
+<tr>
+<th>Strategy, 32 samples</th>
+<th>Relative squared error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>following the material</td>
+<td>3.06</td>
+</tr>
+<tr>
+<td>aiming at lamps</td>
+<td>0.58</td>
+</tr>
+<tr>
+<td>both, with MIS</td>
+<td>0.007</td>
+</tr>
+</tbody>
+</table>
+<p>The result isn’t a compromise between the two. It is better than either of them nearly everywhere, because the errors came from a small number of terrible samples, and those are exactly the ones that receive a weight close to zero.</p>
+<h2 id="the-finished-integrator">The finished integrator</h2>
+<p>Here is the loop that the rest of this reader uses. It has the same structure as chapter 4, with all that we have learned built in.</p>
+<p class="file">
+pt/integrator.h
+</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">inline</span> Vec3 trace<span class="op">(</span><span class="at">const</span> Scene <span class="op">&amp;</span>sc<span class="op">,</span> Ray ray<span class="op">,</span> Sampler <span class="op">&amp;</span>s<span class="op">,</span> <span class="at">const</span> TraceOptions <span class="op">&amp;</span>opt <span class="op">=</span> <span class="op">{})</span> <span class="op">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    Vec3 L<span class="op">,</span> beta<span class="op">(</span><span class="dv">1</span><span class="op">);</span>                             <span class="co">// light gathered, and path throughput</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> pdf_bsdf <span class="op">=</span> <span class="dv">0</span><span class="op">;</span>                          <span class="co">// density of the direction we are travelling in</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> specular <span class="op">=</span> <span class="kw">true</span><span class="op">;</span>                        <span class="co">// was the last bounce a perfect mirror or glass?</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    Vec3 prev <span class="op">=</span> ray<span class="op">.</span>o<span class="op">;</span>                           <span class="co">// where it happened</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> depth <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> depth <span class="op">&lt;</span> opt<span class="op">.</span>max_depth<span class="op">;</span> depth<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="kw">auto</span> add <span class="op">=</span> <span class="op">[&amp;](</span>Vec3 c<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> m <span class="op">=</span> max_component<span class="op">(</span>c<span class="op">);</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>depth <span class="op">&gt;</span> <span class="dv">1</span> <span class="op">&amp;&amp;</span> m <span class="op">&gt;</span> opt<span class="op">.</span>clamp<span class="op">)</span> c <span class="op">*=</span> opt<span class="op">.</span>clamp <span class="op">/</span> m<span class="op">;</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>            L <span class="op">+=</span> c<span class="op">;</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        <span class="op">};</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        Hit h<span class="op">;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        <span class="dt">bool</span> found <span class="op">=</span> sc<span class="op">.</span>hit<span class="op">(</span>ray<span class="op">,</span> h<span class="op">);</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>        <span class="co">// 1. Light we ran into by following the BSDF.</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>        Vec3 <span class="ex">emit</span> <span class="op">=</span> <span class="op">!</span>found <span class="op">?</span> <span class="op">(</span>sc<span class="op">.</span>env <span class="op">?</span> sc<span class="op">.</span>env<span class="op">-&gt;</span>radiance<span class="op">(</span>ray<span class="op">.</span>d<span class="op">)</span> <span class="op">:</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">))</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>                           <span class="op">:</span> <span class="op">(</span>dot<span class="op">(</span>ray<span class="op">.</span>d<span class="op">,</span> h<span class="op">.</span>n<span class="op">)</span> <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">?</span> sc<span class="op">.</span>mats<span class="op">[</span>h<span class="op">.</span>mat<span class="op">].</span><span class="ex">emit</span> <span class="op">:</span> Vec3<span class="op">(</span><span class="dv">0</span><span class="op">));</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>max_component<span class="op">(</span><span class="ex">emit</span><span class="op">)</span> <span class="op">&gt;</span> <span class="dv">0</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> w <span class="op">=</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(!</span>specular <span class="op">&amp;&amp;</span> opt<span class="op">.</span>strategy <span class="op">!=</span> BSDF_ONLY<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>                <span class="dt">float</span> pdf_light <span class="op">=</span> light_pdf<span class="op">(</span>sc<span class="op">,</span> prev<span class="op">,</span> ray<span class="op">.</span>d<span class="op">,</span> found <span class="op">?</span> <span class="op">&amp;</span>h <span class="op">:</span> <span class="kw">nullptr</span><span class="op">);</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>                w <span class="op">=</span> opt<span class="op">.</span>strategy <span class="op">==</span> MIS <span class="op">?</span> power_heuristic<span class="op">(</span>pdf_bsdf<span class="op">,</span> pdf_light<span class="op">)</span> <span class="op">:</span> <span class="op">(</span>pdf_light <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="dv">0</span> <span class="op">:</span> <span class="dv">1</span><span class="op">);</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>            add<span class="op">(</span>beta <span class="op">*</span> <span class="ex">emit</span> <span class="op">*</span> w<span class="op">);</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(!</span>found<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>        Surface sf<span class="op">(</span>sc<span class="op">,</span> ray<span class="op">,</span> h<span class="op">);</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>sf<span class="op">.</span>m<span class="op">.</span>type <span class="op">==</span> GLASS <span class="op">&amp;&amp;</span> <span class="op">!</span>sf<span class="op">.</span>front<span class="op">)</span> beta <span class="op">*=</span> vexp<span class="op">(-</span>sf<span class="op">.</span>m<span class="op">.</span>absorb <span class="op">*</span> h<span class="op">.</span>t<span class="op">);</span>   <span class="co">// Beer&#39;s law</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>        <span class="co">// 2. Light we aim for on purpose.</span></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(!</span>is_specular<span class="op">(</span>sf<span class="op">.</span>m<span class="op">)</span> <span class="op">&amp;&amp;</span> opt<span class="op">.</span>strategy <span class="op">!=</span> BSDF_ONLY<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>            LightSample ls<span class="op">;</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>sample_light<span class="op">(</span>sc<span class="op">,</span> h<span class="op">.</span>p<span class="op">,</span> s<span class="op">,</span> ls<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>                Vec3 wi <span class="op">=</span> sf<span class="op">.</span>frame<span class="op">.</span>to_local<span class="op">(</span>ls<span class="op">.</span>wi<span class="op">);</span></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>                Vec3 f <span class="op">=</span> bsdf_eval<span class="op">(</span>sf<span class="op">.</span>m<span class="op">,</span> sf<span class="op">.</span>wo<span class="op">,</span> wi<span class="op">);</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> <span class="op">(</span>max_component<span class="op">(</span>f<span class="op">)</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">&amp;&amp;</span> sf<span class="op">.</span>consistent<span class="op">(</span>ls<span class="op">.</span>wi<span class="op">,</span> wi<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>                    light_visible<span class="op">(</span>sc<span class="op">,</span> offset_point<span class="op">(</span>sf<span class="op">.</span>h<span class="op">,</span> ls<span class="op">.</span>wi<span class="op">),</span> h<span class="op">.</span>p<span class="op">,</span> ls<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>                    <span class="dt">float</span> w <span class="op">=</span> opt<span class="op">.</span>strategy <span class="op">==</span> MIS <span class="op">?</span> power_heuristic<span class="op">(</span>ls<span class="op">.</span>pdf<span class="op">,</span> bsdf_pdf<span class="op">(</span>sf<span class="op">.</span>m<span class="op">,</span> sf<span class="op">.</span>wo<span class="op">,</span> wi<span class="op">))</span> <span class="op">:</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>                    add<span class="op">(</span>beta <span class="op">*</span> f <span class="op">*</span> ls<span class="op">.</span>radiance <span class="op">*</span> <span class="op">(</span>wi<span class="op">.</span>z <span class="op">*</span> w <span class="op">/</span> ls<span class="op">.</span>pdf<span class="op">));</span></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>                <span class="op">}</span></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>        <span class="co">// 3. Choose where to go next.</span></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>        BsdfSample bs<span class="op">;</span></span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(!</span>bsdf_sample<span class="op">(</span>sf<span class="op">.</span>m<span class="op">,</span> sf<span class="op">.</span>wo<span class="op">,</span> sf<span class="op">.</span>front<span class="op">,</span> s<span class="op">,</span> bs<span class="op">))</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>        Vec3 d <span class="op">=</span> normalize<span class="op">(</span>sf<span class="op">.</span>frame<span class="op">.</span>to_world<span class="op">(</span>bs<span class="op">.</span>wi<span class="op">));</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(!</span>sf<span class="op">.</span>consistent<span class="op">(</span>d<span class="op">,</span> bs<span class="op">.</span>wi<span class="op">))</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>        beta <span class="op">*=</span> bs<span class="op">.</span>weight<span class="op">;</span></span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>        pdf_bsdf <span class="op">=</span> bs<span class="op">.</span>pdf<span class="op">;</span></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>        specular <span class="op">=</span> bs<span class="op">.</span>specular<span class="op">;</span></span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a>        prev <span class="op">=</span> h<span class="op">.</span>p<span class="op">;</span></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>        ray <span class="op">=</span> <span class="op">{</span>offset_point<span class="op">(</span>sf<span class="op">.</span>h<span class="op">,</span> d<span class="op">),</span> d<span class="op">};</span></span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>        <span class="co">// 4. Russian roulette.</span></span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>depth <span class="op">&gt;=</span> <span class="dv">3</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>            <span class="dt">float</span> q <span class="op">=</span> <span class="bu">std::</span>min<span class="op">(</span>max_component<span class="op">(</span>beta<span class="op">),</span> <span class="fl">0.95</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>s<span class="op">.</span>next1<span class="op">()</span> <span class="op">&gt;=</span> q<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a>            beta <span class="op">*=</span> <span class="dv">1</span> <span class="op">/</span> q<span class="op">;</span></span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> L<span class="op">;</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Follow the two MIS weights. In step 1, the path has run into light by following the material, and asks <code>light_pdf</code> how likely aiming would have been. In step 2 it has aimed, and asks <code>bsdf_pdf</code> the reverse. After a perfect mirror or glass there is no competition, because aiming could not have worked, so the weight is 1.</p>
+<p>The weights need <em>the density the other strategy would have used for this direction</em>, and that is why every sampling function in this renderer comes with a matching density function. Keep them next to each other in your code. When they drift apart you get an image that is slightly and invisibly wrong. So <code>make test</code> renders one scene with all three strategies and compares the averages. They agree to within 0.1%.</p>
+<figure>
+<img src="img/09_clean.webp" width="800" height="600" loading="lazy" alt="The same scene after 2,048 samples.">
+<figcaption>
+<p>The same scene after 2,048 samples.</p>
+</figcaption>
+</figure>
+<h2 id="where-you-are-now">Where you are now</h2>
+<p>This is a real renderer. The main loop of pbrt’s own path tracer has the same steps in the same order. What follows adds <em>things to render</em> and <em>ways to look at them</em>, and the loop above hardly changes again.</p>
+<h2 id="try-it">Try it</h2>
+<ol type="1">
+<li>Replace the power heuristic with plain averaging (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>=</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle></mrow><annotation encoding="application/x-tex">w = \tfrac12</annotation></semantics></math>) and look at the plates.</li>
+<li>Plot the two weights as colours: red for light found by following, green for light found by aiming. The plates make a beautiful pattern.</li>
+</ol>
+<p><strong>Further reading.</strong> pbrt: <a href="https://www.pbr-book.org/4ed/Monte_Carlo_Integration/Improving_Efficiency">Improving efficiency</a> for MIS itself, and <a href="https://www.pbr-book.org/4ed/Light_Transport_I_Surface_Reflection/A_Better_Path_Tracer">A better path tracer</a> for the loop. Chapter 9 of <a href="https://graphics.stanford.edu/papers/veach_thesis/">Veach’s thesis</a> is the original, and it is surprisingly readable.</p>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="08_rough.html"><small>Previous</small>Rough surfaces</a><a rel="next" href="10_triangles.html"><small>Next</small>Triangles, a great many of them</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

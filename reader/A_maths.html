@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maths refresher · Light, Simulated</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<details class="menu"><summary>Contents</summary><nav><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html" aria-current="page"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav></details>
+<nav class="side" aria-label="Contents"><a href="index.html"><b></b>Light, Simulated</a>
+<h2>Foundations</h2>
+<a href="01_rays.html"><b>1</b>An image from nothing</a>
+<a href="02_monte_carlo.html"><b>2</b>Integrals by throwing dice</a>
+<a href="03_light.html"><b>3</b>Light</a>
+<a href="04_path_tracer.html"><b>4</b>The first path tracer</a>
+<a href="05_is_it_right.html"><b>5</b>Is it right?</a>
+<h2>Less noise, better surfaces</h2>
+<a href="06_lights.html"><b>6</b>Aiming at the light</a>
+<a href="07_glass.html"><b>7</b>Mirrors and glass</a>
+<a href="08_rough.html"><b>8</b>Rough surfaces</a>
+<a href="09_mis.html"><b>9</b>Two strategies at once</a>
+<h2>Richer worlds</h2>
+<a href="10_triangles.html"><b>10</b>Triangles, a great many of them</a>
+<a href="11_textures.html"><b>11</b>Textures</a>
+<a href="12_environment.html"><b>12</b>Light from everywhere</a>
+<a href="13_camera.html"><b>13</b>The camera as a camera</a>
+<h2>Further</h2>
+<a href="14_samples.html"><b>14</b>Better random numbers</a>
+<a href="15_fog.html"><b>15</b>Fog</a>
+<a href="16_denoise.html"><b>16</b>Cheating, carefully</a>
+<a href="17_fields.html"><b>17</b>Distance fields</a>
+<a href="18_final.html"><b>18</b>The final image</a>
+<h2>Appendices</h2>
+<a href="A_maths.html" aria-current="page"><b>A</b>Maths refresher</a>
+<a href="B_bugs.html"><b>B</b>Field guide to bugs</a>
+<a href="C_code.html"><b>C</b>Code tour and listings</a>
+<a href="D_resources.html"><b>D</b>Resources</a></nav>
+<main>
+<p class="kicker">Appendix A</p>
+<h1 id="maths-refresher">Maths refresher</h1>
+<p>Only what the chapters use.</p>
+<h2 id="vectors">Vectors</h2>
+<p>A vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold-italic">𝒂</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>a</mi><mi>x</mi></msub><mo>,</mo><msub><mi>a</mi><mi>y</mi></msub><mo>,</mo><msub><mi>a</mi><mi>z</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\mathbf a = (a_x, a_y, a_z)</annotation></semantics></math> is a point or a direction. Its length is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">|</mo><mi mathvariant="bold-italic">𝒂</mi><mo stretchy="false" form="prefix">|</mo><mo>=</mo><msqrt><mrow><msubsup><mi>a</mi><mi>x</mi><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>a</mi><mi>y</mi><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>a</mi><mi>z</mi><mn>2</mn></msubsup></mrow></msqrt></mrow><annotation encoding="application/x-tex">|\mathbf a| = \sqrt{a_x^2 + a_y^2 + a_z^2}</annotation></semantics></math>, and dividing by it (<em>normalising</em>) leaves only the direction.</p>
+<p><strong>Dot product.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold-italic">𝒂</mi><mo>⋅</mo><mi mathvariant="bold-italic">𝒃</mi><mo>=</mo><msub><mi>a</mi><mi>x</mi></msub><msub><mi>b</mi><mi>x</mi></msub><mo>+</mo><msub><mi>a</mi><mi>y</mi></msub><msub><mi>b</mi><mi>y</mi></msub><mo>+</mo><msub><mi>a</mi><mi>z</mi></msub><msub><mi>b</mi><mi>z</mi></msub><mo>=</mo><mo stretchy="false" form="prefix">|</mo><mi mathvariant="bold-italic">𝒂</mi><mo stretchy="false" form="prefix">|</mo><mo stretchy="false" form="prefix">|</mo><mi mathvariant="bold-italic">𝒃</mi><mo stretchy="false" form="prefix">|</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow><annotation encoding="application/x-tex">\mathbf a\cdot\mathbf b = a_x b_x + a_y b_y + a_z b_z = |\mathbf a||\mathbf b|\cos\theta</annotation></semantics></math>. For unit vectors it is the cosine of the angle between them. It is positive when they point roughly the same way, zero when perpendicular, and negative when opposed. It also tells how far <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="bold-italic">𝒂</mi><annotation encoding="application/x-tex">\mathbf a</annotation></semantics></math> reaches along a unit vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="bold-italic">𝒃</mi><annotation encoding="application/x-tex">\mathbf b</annotation></semantics></math>.</p>
+<p><strong>Cross product.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold-italic">𝒂</mi><mo>×</mo><mi mathvariant="bold-italic">𝒃</mi></mrow><annotation encoding="application/x-tex">\mathbf a\times\mathbf b</annotation></semantics></math> is perpendicular to both. Its length is the area of the parallelogram they span, so half of it is the area of a triangle. Swapping the two flips its sign, which makes it the usual way to get a normal, and the usual way to get one that points inward by accident.</p>
+<p><strong>Reflection.</strong> Mirroring <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="bold-italic">𝒘</mi><annotation encoding="application/x-tex">\mathbf w</annotation></semantics></math> in a unit normal <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="bold-italic">𝒏</mi><annotation encoding="application/x-tex">\mathbf n</annotation></semantics></math>, with both pointing away from the surface: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold-italic">𝒘</mi><mo>⋅</mo><mi mathvariant="bold-italic">𝒏</mi><mo stretchy="false" form="postfix">)</mo><mi mathvariant="bold-italic">𝒏</mi><mo>−</mo><mi mathvariant="bold-italic">𝒘</mi></mrow><annotation encoding="application/x-tex">2(\mathbf w\cdot\mathbf n)\mathbf n - \mathbf w</annotation></semantics></math>.</p>
+<p><strong>Frames.</strong> Three perpendicular unit vectors <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold-italic">𝒕</mi><mo>,</mo><mi mathvariant="bold-italic">𝒃</mi><mo>,</mo><mi mathvariant="bold-italic">𝒏</mi></mrow><annotation encoding="application/x-tex">\mathbf t, \mathbf b, \mathbf n</annotation></semantics></math> form a coordinate system. To express a vector in it, take its dot product with each of them. To go back, compute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mi mathvariant="bold-italic">𝒕</mi><mo>+</mo><mi>y</mi><mi mathvariant="bold-italic">𝒃</mi><mo>+</mo><mi>z</mi><mi mathvariant="bold-italic">𝒏</mi></mrow><annotation encoding="application/x-tex">x\mathbf t + y\mathbf b + z\mathbf n</annotation></semantics></math>.</p>
+<h2 id="angles-in-three-dimensions">Angles in three dimensions</h2>
+<p>A direction can be given by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>, the angle from the pole, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>, the angle around it:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>ϕ</mi><mo>,</mo><mspace width="0.278em"></mspace><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mi>ϕ</mi><mo>,</mo><mspace width="0.278em"></mspace><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">(\sin\theta\cos\phi,\; \sin\theta\sin\phi,\; \cos\theta).</annotation></semantics></math></p>
+<p>A small patch of directions covers a solid angle <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>ω</mi><mo>=</mo><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>θ</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>ϕ</mi></mrow><annotation encoding="application/x-tex">d\omega = \sin\theta\,d\theta\,d\phi</annotation></semantics></math>. The sine appears because circles of latitude shrink toward the pole. From it follow</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∫</mo><mtext mathvariant="normal">sphere</mtext></msub><mi>d</mi><mi>ω</mi><mo>=</mo><mn>4</mn><mi>π</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mo>∫</mo><mtext mathvariant="normal">hemisphere</mtext></msub><mi>d</mi><mi>ω</mi><mo>=</mo><mn>2</mn><mi>π</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mo>∫</mo><mtext mathvariant="normal">hemisphere</mtext></msub><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>ω</mi><mo>=</mo><mi>π</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">\int_{\text{sphere}} d\omega = 4\pi, \qquad \int_{\text{hemisphere}} d\omega = 2\pi, \qquad \int_{\text{hemisphere}}\cos\theta\,d\omega = \pi.</annotation></semantics></math></p>
+<h2 id="probability">Probability</h2>
+<p>A <strong>density</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">p(x)</annotation></semantics></math> says how thickly samples are spread. The chance of landing between <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math> is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mo>∫</mo><mi>a</mi><mi>b</mi></msubsup><mi>p</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>x</mi></mrow><annotation encoding="application/x-tex">\int_a^b p(x)\,dx</annotation></semantics></math>, and over everything it must be 1. A density can be larger than 1. It isn’t a probability, and it has units: <em>per metre, per area, per solid angle</em>.</p>
+<p>The <strong>expected value</strong> is the average you would get from endlessly many samples: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo stretchy="false" form="prefix">[</mo><mi>g</mi><mo stretchy="false" form="postfix">]</mo><mo>=</mo><mo>∫</mo><mi>g</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>p</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>x</mi></mrow><annotation encoding="application/x-tex">E[g] = \int g(x)\,p(x)\,dx</annotation></semantics></math>. Put <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>g</mi><mo>=</mo><mi>f</mi><mi>/</mi><mi>p</mi></mrow><annotation encoding="application/x-tex">g = f/p</annotation></semantics></math> into that and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> cancels: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo stretchy="false" form="prefix">[</mo><mi>f</mi><mi>/</mi><mi>p</mi><mo stretchy="false" form="postfix">]</mo><mo>=</mo><mo>∫</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>x</mi></mrow><annotation encoding="application/x-tex">E[f/p] = \int f(x)\,dx</annotation></semantics></math>. That one line is the proof that Monte Carlo integration works. It also shows the condition: wherever <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo>≠</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">f \ne 0</annotation></semantics></math>, we need <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">p &gt; 0</annotation></semantics></math>.</p>
+<p>The <strong>variance</strong> is the average squared distance from the mean, and its square root is the <em>standard deviation</em>, or typical error. Averaging <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math> independent samples divides the variance by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>, and therefore the typical error by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mi>N</mi></msqrt><annotation encoding="application/x-tex">\sqrt N</annotation></semantics></math>.</p>
+<p><strong>Changing variables.</strong> If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>g</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">y = g(x)</annotation></semantics></math>, then equal amounts of probability must fall in corresponding places: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>y</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">|</mo><mi>d</mi><mi>y</mi><mo stretchy="false" form="prefix">|</mo><mo>=</mo><msub><mi>p</mi><mi>x</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">|</mo><mi>d</mi><mi>x</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">p_y(y)\,|dy| = p_x(x)\,|dx|</annotation></semantics></math>. The conversion from area to solid angle in chapter 6 is an example.</p>
+<p><strong>Delta functions.</strong> A “density” that is zero everywhere but at one point and still integrates to 1. Perfect mirrors have one. You can’t evaluate it, only sample it, so the code carries a <code>specular</code> flag in place of a number.</p>
+<h2 id="floating-point">Floating point</h2>
+<p>A <code>float</code> has 24 bits of precision, about seven decimal digits, <em>relative to its size</em>. Near 1 the steps are 0.00000006, and near 1,000 they are 0.00006. Two habits prevent most trouble:</p>
+<ul>
+<li>Don’t subtract nearly equal numbers. Rewrite the formula. For instance, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mo>=</mo><mstyle displaystyle="true"><mfrac><mrow><msup><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><mi>θ</mi></mrow><mrow><mn>1</mn><mo>+</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">1 - \cos\theta = \dfrac{\sin^2\theta}{1 + \cos\theta}</annotation></semantics></math>.</li>
+<li>Keep the scene near the origin, and of moderate size.</li>
+</ul>
+
+<nav class="pager" aria-label="Chapters"><a rel="prev" href="18_final.html"><small>Previous</small>The final image</a><a rel="next" href="B_bugs.html"><small>Next</small>Field guide to bugs</a></nav>
+</main>
+<div id="tip" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>
